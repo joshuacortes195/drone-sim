@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import createDrone from './wasm/drone.js';
@@ -117,8 +121,31 @@ function fitCameras() {
   top.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
+// ambient occlusion on bigger screens: corners, the base of every building and the ground under the drone get the soft
+// darkening real light gives them, which is most of what makes a scene read as solid. phones skip it to keep their frame rate
+const composer = phone ? null : new EffectComposer(renderer);
+const occlusion = phone ? null : new GTAOPass(scene, chase, window.innerWidth, window.innerHeight);
+if (composer && occlusion) {
+  // how far around a point it looks for things blocking light, in meters, and how dark the darkest corner gets
+  occlusion.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 1.5, scale: 1.1 });
+  occlusion.blendIntensity = 1;
+  composer.addPass(new RenderPass(scene, chase));
+  composer.addPass(occlusion);
+  // the tone mapping and the screen color curve, done once at the end
+  composer.addPass(new OutputPass());
+}
+// the passes draw through whichever camera is showing
+function useCamera(view: THREE.Camera) {
+  if (!composer || !occlusion) return;
+  (composer.passes[0] as RenderPass).camera = view;
+  occlusion.camera = view;
+}
+
 fitCameras();
-window.addEventListener('resize', fitCameras);
+window.addEventListener('resize', () => {
+  fitCameras();
+  composer?.setSize(window.innerWidth, window.innerHeight);
+});
 
 // camera switch, from the button or the c key
 const camButton = document.getElementById('cam') as HTMLButtonElement;
@@ -548,7 +575,11 @@ function frame(t: number) {
   spinProps(drone, rotors, frameS);
   placeHits();
   placeCameras(frameS);
-  renderer.render(scene, camera);
+  // through the occlusion pass on a big screen, straight to the screen on a phone
+  if (composer) {
+    useCamera(camera);
+    composer.render();
+  } else renderer.render(scene, camera);
 
   // fresh readout twice a second
   frames++;
