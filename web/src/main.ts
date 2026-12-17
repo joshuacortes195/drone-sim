@@ -10,6 +10,9 @@ import { Panel, type Actions, type TapMode } from './Panel';
 import type { Mission } from './store';
 import { setReadout } from './store';
 import { buildPlot } from './plot';
+import './ui/motion.css';
+import './ui/kit.css';
+import { IconSwap, installInteractions } from './ui';
 import {
   buildDrone,
   buildGhost,
@@ -149,10 +152,15 @@ window.addEventListener('resize', () => {
 
 // camera switch, from the button or the c key
 const camButton = document.getElementById('cam') as HTMLButtonElement;
+// react owns the button text so the label can cross fade with the icon swap
+const camRoot = createRoot(camButton);
+camRoot.render(createElement(IconSwap, { swapKey: 'top down view (c)', children: 'top down view (c)' }));
 function toggleCamera() {
   camera = camera === chase ? top : chase;
   arrow.visible = camera === top;
-  camButton.textContent = camera === chase ? 'top down view (c)' : 'chase view (c)';
+  // the label for the view the button switches to
+  const label = camera === chase ? 'top down view (c)' : 'chase view (c)';
+  camRoot.render(createElement(IconSwap, { swapKey: label, children: label }));
 }
 camButton.addEventListener('click', toggleCamera);
 window.addEventListener('keydown', (e) => {
@@ -521,6 +529,8 @@ const actions: Actions = {
   reset: resetAll,
   startMission,
 };
+// press pulse and toggle squash for every button, event driven so the render loop isn't touched
+installInteractions();
 createRoot(document.getElementById('controls')!).render(createElement(Panel, { actions }));
 
 // numbers for the readout, reset every half second

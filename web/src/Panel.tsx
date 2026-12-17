@@ -1,5 +1,6 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getReadout, subscribe, type Mission } from './store';
+import { GlidePill, HoldButton, IconSwap, Slider } from './ui';
 
 // what a tap on the 3d view does
 export type TapMode = 'goal' | 'box';
@@ -19,6 +20,28 @@ const BREEZE_MAX = 8, GUSTS_MAX = 3;
 
 // phones and narrow windows start with the panel folded up so the sim gets the whole screen
 const FOLDED = window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
+
+// false on the first render, true after mount. the glide pill reads its row in a layout effect, and the row isn't attached until after that, so the pill waits one effect
+function useMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return mounted;
+}
+
+// a row of pick buttons with the glide pill sliding behind the picked one
+function PickRow({ activeKey, children }: { activeKey: string | number; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const mounted = useMounted();
+  return (
+    <div className="glide-host glide-row" ref={row}>
+      {/* the pill slides to whichever button is picked */}
+      {mounted && <GlidePill hostRef={row} activeKey={activeKey} />}
+      {children}
+    </div>
+  );
+}
 
 // the wind right now: speed plus an arrow pointing the way it blows, north up like the map view
 function WindReadout() {
@@ -63,11 +86,13 @@ function Presets({ onStart }: { onStart: (m: Mission) => void }) {
   return (
     <fieldset className="tap">
       <legend>mission</legend>
-      {PRESETS.map(([m, label]) => (
-        <button key={m} aria-pressed={mission === m} onClick={() => onStart(m)}>
-          {label}
-        </button>
-      ))}
+      <PickRow activeKey={mission}>
+        {PRESETS.map(([m, label]) => (
+          <button key={m} aria-pressed={mission === m} onClick={() => onStart(m)}>
+            {label}
+          </button>
+        ))}
+      </PickRow>
     </fieldset>
   );
 }
@@ -134,8 +159,9 @@ export function Panel({ actions }: { actions: Actions }) {
       <section className="controls">
         <header>
           <h1>controls</h1>
+          {/* the show and hide label fades when the panel folds */}
           <button onClick={() => setOpen(!open)} aria-expanded={open}>
-            {open ? 'hide' : 'show'}
+            <IconSwap swapKey={open ? 'hide' : 'show'}>{open ? 'hide' : 'show'}</IconSwap>
           </button>
         </header>
         {open ? (
@@ -143,21 +169,24 @@ export function Panel({ actions }: { actions: Actions }) {
             <Presets onStart={actions.startMission} />
             <fieldset className="tap">
               <legend>tap the city to</legend>
-              <button aria-pressed={tapMode === 'goal'} onClick={() => pickTap('goal')}>
-                set a goal
-              </button>
-              <button aria-pressed={tapMode === 'box'} onClick={() => pickTap('box')}>
-                drop a box
-              </button>
+              <PickRow activeKey={tapMode}>
+                <button aria-pressed={tapMode === 'goal'} onClick={() => pickTap('goal')}>
+                  set a goal
+                </button>
+                <button aria-pressed={tapMode === 'box'} onClick={() => pickTap('box')}>
+                  drop a box
+                </button>
+              </PickRow>
             </fieldset>
-            <label>
-              breeze from the west {breeze.toFixed(1)} m/s
-              <input type="range" min={0} max={BREEZE_MAX} step={0.5} value={breeze} onChange={(e) => changeBreeze(+e.target.value)} />
-            </label>
-            <label>
-              gusts {gusts.toFixed(2)} m/s
-              <input type="range" min={0} max={GUSTS_MAX} step={0.25} value={gusts} onChange={(e) => changeGusts(+e.target.value)} />
-            </label>
+            {/* rubber band sliders, they update live while dragged */}
+            <div className="slider-row">
+              <span>breeze from the west {breeze.toFixed(1)} m/s</span>
+              <Slider value={breeze} min={0} max={BREEZE_MAX} step={0.5} onChange={changeBreeze} label="breeze from the west" valueText={`${breeze.toFixed(1)} m/s`} />
+            </div>
+            <div className="slider-row">
+              <span>gusts {gusts.toFixed(2)} m/s</span>
+              <Slider value={gusts} min={0} max={GUSTS_MAX} step={0.25} onChange={changeGusts} label="gusts" valueText={`${gusts.toFixed(2)} m/s`} />
+            </div>
             <WindReadout />
             <label className="check">
               <input type="checkbox" checked={noisyGps} onChange={toggleGps} />
@@ -167,9 +196,10 @@ export function Panel({ actions }: { actions: Actions }) {
               <input type="checkbox" checked={truth} onChange={toggleTruth} />
               fly on the real position (truth)
             </label>
-            <button className="reset" onClick={actions.reset}>
+            {/* hold to reset, so a stray tap doesn't wipe the flight */}
+            <HoldButton className="reset" label="hold to reset" onConfirm={actions.reset}>
               reset
-            </button>
+            </HoldButton>
           </div>
         ) : null}
         <Status />

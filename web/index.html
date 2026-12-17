@@ -11,6 +11,8 @@
       :root {
         --ink: #1d2733; --muted: #4f5b69; --line: #9aa7b6; --accent: #2a9d8f; --accent-strong: #1f7a70;
         --glass: rgba(255, 255, 255, 0.82);
+        /* the interaction kit's colors, pointed at the app's own tokens above */
+        --ui-accent: var(--accent); --ui-ink: var(--ink); --ui-danger: #b3261e; --ui-pill: var(--accent-strong); --ui-muted: var(--muted);
       }
       /* full screen page for the 3d view */
       html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e3; }
@@ -20,7 +22,7 @@
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
       }
       /* a clear ring on whatever the keyboard is on */
-      button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+      button:focus-visible, input:focus-visible, [role='slider']:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
       canvas { display: block; }
       /* styling for the readout and camera button in the top left corner */
       .bar {
@@ -57,15 +59,18 @@
       .controls button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
       .controls button:hover, .bar button:hover { border-color: var(--ink); }
       .controls label { display: flex; flex-direction: column; gap: 2px; }
-      .controls input[type='range'] { accent-color: var(--accent); margin: 0; }
+      /* one slider with its text above it */
+      .controls .slider-row { display: flex; flex-direction: column; gap: 2px; }
       /* the two checkboxes sit beside their text */
       .controls label.check { flex-direction: row; align-items: flex-start; gap: 6px; }
       .controls label.check input { margin: 2px 0 0; accent-color: var(--accent); }
       /* goal or box buttons side by side, the picked one filled in */
-      .controls fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+      .controls fieldset { display: block; margin: 0; padding: 0; border: 0; }
+      /* the row of picked-one buttons, a glide pill slides behind the picked one */
+      .controls .glide-row { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
       .controls legend { padding: 0; margin-bottom: 4px; color: var(--muted); }
-      /* the picked button filled in, dark enough teal that the white text stays readable */
-      .controls button[aria-pressed='true'] { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+      /* the picked button drops its own fill, the glide pill behind it does the filling. the text goes white on the teal pill */
+      .controls fieldset button[aria-pressed='true'] { background: transparent; border-color: transparent; color: #fff; }
       /* the wind arrow and its speed */
       .wind { display: flex; align-items: center; gap: 6px; }
       .wind svg { fill: var(--ink); }
@@ -80,8 +85,7 @@
       .crash button { margin-left: 10px; font: inherit; color: #b3261e; background: #fff; border: 0; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
       /* fingers need bigger targets than a mouse */
       @media (pointer: coarse) {
-        .bar button, .controls button { min-height: 40px; padding: 6px 12px; }
-        .controls input[type='range'] { height: 28px; }
+        .bar button, .controls button { min-height: 44px; padding: 6px 12px; }
       }
       /* on a narrow screen the readout and the controls each get the full width, the controls scroll inside
          themselves instead of covering the city, and the plot gets shorter */
