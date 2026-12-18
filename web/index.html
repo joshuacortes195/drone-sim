@@ -71,6 +71,11 @@
       .controls legend { padding: 0; margin-bottom: 4px; color: var(--muted); }
       /* the picked button drops its own fill, the glide pill behind it does the filling. the text goes white on the teal pill */
       .controls fieldset button[aria-pressed='true'] { background: transparent; border-color: transparent; color: #fff; }
+      /* the white text waits for the 450 ms glide to land, so it never sits white on the white panel while the pill is still moving */
+      .controls fieldset button[aria-pressed='true'] { transition: color 0s linear 450ms; }
+      @media (prefers-reduced-motion: reduce) {
+        .controls fieldset button[aria-pressed='true'] { transition: none; }
+      }
       /* the wind arrow and its speed */
       .wind { display: flex; align-items: center; gap: 6px; }
       .wind svg { fill: var(--ink); }
@@ -86,16 +91,20 @@
       /* fingers need bigger targets than a mouse */
       @media (pointer: coarse) {
         .bar button, .controls button { min-height: 44px; padding: 6px 12px; }
+        /* the whole checkbox row is the tap target, text and box centered in a 44 px row */
+        .controls label.check { min-height: 44px; align-items: center; }
       }
       /* on a narrow screen the readout and the controls each get the full width, the controls scroll inside
          themselves instead of covering the city, and the plot gets shorter */
       @media (max-width: 700px) {
         .bar { right: 8px; }
         .controls { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 55vh; overflow-y: auto; }
-        /* the open controls sit on top of the plot, otherwise the plot covers the gusts slider and the gps toggle */
+        /* the open controls stay on top of anything they touch */
         .controls { z-index: 1; }
         /* the plot sits just above the folded controls, so a readout that wraps to three lines can't end up under it */
         .panel { bottom: 104px; right: 8px; width: auto; padding: 6px; }
+        /* when the sheet is open the plot moves up to sit 8 px above the sheet's top edge, so they never overlap */
+        body:has(.controls .body) .panel { bottom: calc(55vh + 16px); }
         .panel canvas { height: 64px; }
         .key { display: none; }
       }
