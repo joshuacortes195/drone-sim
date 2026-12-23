@@ -44,3 +44,17 @@ TEST_CASE("flight: a weak rotor and extra weight reach the physics") {
   heavy.payload = 1.2;
   CHECK(fly_trip(0, heavy).end_error > ARRIVED_M);
 }
+
+// the two flights from results/limits.md that were lost because a failed replan pinned the drone to where it was
+TEST_CASE("flight: a replan that finds no way at speed brakes instead of sliding past where it was told to stop") {
+  // seed 6 with 1.5x the data sheet's lidar noise: used to slide 1.8 m past its hold and swing back into a building
+  Conditions noisy;
+  noisy.noise.lidar = 0.045;
+  Flight f = fly_trip(6, noisy);
+  CHECK(!f.crashed);
+  CHECK(f.end_error < ARRIVED_M);
+  // seed 96 in 8 m/s of wind: used to end 1.13 m from its goal
+  Conditions windy;
+  windy.breeze = 8;
+  CHECK(fly_trip(96, windy).end_error < ARRIVED_M);
+}

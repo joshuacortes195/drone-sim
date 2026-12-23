@@ -408,7 +408,7 @@ function updateMission() {
     if (watching) {
       const m = watching.distanceTo(new THREE.Vector3(now[0], now[1], now[2])) - 1;
       sayBox(
-        sim._path_len() > 1
+        !sim._is_stuck()
           ? `its lidar saw the box ${m.toFixed(0)} m away and it planned a new path`
           : `its lidar saw the box ${m.toFixed(0)} m away but there's no way round`,
         8,
@@ -418,15 +418,18 @@ function updateMission() {
     setPath(oldPath, shownPath);
     oldPathUntil = sim._sim_tick() + 2000;
     drawPath();
-    // a failed replan leaves a hold, one point where the drone is. a mission that doesn't loop holds there and says so,
+    // a failed replan leaves a hold, short of the goal. a mission that doesn't loop holds there and says so,
     // instead of counting it as reached and claiming it's done. right next to the goal it counts as there: that's a
     // goal by a wall the lidar just saw, its cell is now too close to the wall to plan into (results/eval.md)
     // judged on the estimate, the same one the core plans and flies on
     const dx = estNow[0] - goal[0], dy = estNow[1] - goal[1], dz = estNow[2] - goal[2];
     const there = dx * dx + dy * dy + dz * dz < ARRIVED_M * ARRIVED_M;
-    if (!loop && sim._path_len() <= 1 && !there) {
-      stuck = true;
-      setReadout({ note: 'the lidar found the way blocked, holding here' });
+    if (!loop) {
+      const was = stuck;
+      stuck = sim._is_stuck() === 1 && !there;
+      if (stuck) setReadout({ note: 'the lidar found the way blocked, holding here' });
+      // it keeps trying, and found a way after all
+      else if (was) setReadout({ note: '' });
     }
   }
   // the landing is over when the core says the skids are down and the motors are off
@@ -438,8 +441,8 @@ function updateMission() {
     }
     return;
   }
-  // on the looping route that one point hold counts as done right away, so it moves on to the next goal.
-  // natively (lidar_report) the drone just stays holding
+  // on the looping route it moves on to the next goal once it's holding.
+  // natively the drone stays there and keeps trying
   if (stuck || finished || !sim._path_done()) return;
   const dx = now[0] - pathEnd[0], dy = now[1] - pathEnd[1], dz = now[2] - pathEnd[2];
   if (dx * dx + dy * dy + dz * dz < ARRIVED_M * ARRIVED_M) goTo(leg + 1);

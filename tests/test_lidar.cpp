@@ -423,3 +423,54 @@ TEST_CASE("replan at speed: when there's no way on from where it would stop, it 
   CHECK(norm(path.front() - from) < 1e-9);
   CHECK(norm(path.back() - goal) < 1e-9);
 }
+
+TEST_CASE("react: no way through at speed brakes to a stop and holds, then goes on once there's a way again") {
+  // open air, flying east at 4 m/s, and something new right on the goal
+  Grid open = city_grid({}), g = open;
+  Vec3 from = g.center(g.ix(-10), g.iy(0), g.iz(5)), goal = g.center(g.ix(10), g.iy(0), g.iz(5)), vel{4, 0, 0};
+  std::vector<Box> grown = {grow({goal - Vec3{0.2, 0.2, 0.2}, goal + Vec3{0.2, 0.2, 0.2}}, kMargin)};
+  mark(g, grown[0]);
+  std::vector<Vec3> path = {from, goal};
+  CHECK(!gave_up(path, g, goal));
+
+  // it keeps its speed and gets a leg just long enough to brake it: 4^2 / (2 x 5) = 1.6 m
+  Vec3 v = vel;
+  REQUIRE(react(path, g, grown, 0, from, goal, v, false));
+  CHECK(gave_up(path, g, goal));
+  REQUIRE(path.size() == 2);
+  CHECK(norm(v - vel) < 1e-12);
+  CHECK(norm(path[1] - (from + Vec3{1.6, 0, 0})) < 1e-9);
+
+  // still blocked: trying again leaves the hold alone, and so does not trying
+  std::vector<Vec3> hold = path;
+  Vec3 still{};
+  CHECK(!react(path, g, grown, 0, hold[1], goal, still, true));
+  CHECK(!react(path, g, grown, 0, hold[1], goal, still, false));
+  CHECK(path.size() == hold.size());
+  CHECK(norm(path.back() - hold.back()) < 1e-12);
+
+  // the way is clear again: the next try finds it, and only a try does
+  CHECK(!react(path, open, {}, 0, hold[1], goal, still, false));
+  REQUIRE(react(path, open, {}, 0, hold[1], goal, still, true));
+  CHECK(!gave_up(path, open, goal));
+  CHECK(norm(path.back() - goal) < 1e-9);
+}
+
+TEST_CASE("react: stopping inside the margin of a wall moves over to the closest spot that isn't") {
+  // flying along a wall 0.5 m to the side, closer than any planned leg gets
+  std::vector<Box> wall = {{{-20, 0.5, 0}, {20, 4, 20}}};
+  Grid g = city_grid(wall);
+  std::vector<Box> grown = {grow(wall[0], kMargin)};
+  Vec3 goal = g.center(g.ix(10), g.iy(-5), g.iz(5)), from{0, 0, 5}, vel{3, 0, 0};
+  std::vector<Vec3> path = {from, goal};
+  Box on_goal = grow({goal - Vec3{0.2, 0.2, 0.2}, goal + Vec3{0.2, 0.2, 0.2}}, kMargin);
+  mark(g, on_goal);
+  grown.push_back(on_goal);
+  REQUIRE(react(path, g, grown, 1, from, goal, vel, false));
+  // brakes along the wall first, then steps away from it
+  REQUIRE(path.size() == 3);
+  Vec3 end = path.back();
+  CHECK(!g.blocked(g.ix(end.x), g.iy(end.y), g.iz(end.z)));
+  CHECK(end.y < path[1].y);
+  CHECK(norm(end - path[1]) < 1.5);
+}

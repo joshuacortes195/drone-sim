@@ -41,3 +41,14 @@ bool add_hits(Grid& g, std::vector<Box>& grown, const std::vector<Vec3>& hits, c
 // end outside the flying area, or there's no way on from its end: then it plans from where it is, like a drone at rest
 bool replan(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grown, size_t new_from, Vec3 from,
             Vec3 goal, Vec3* vel = nullptr);
+
+// true when the path stops short of the goal: the last replan found no way through and it's holding
+bool gave_up(const std::vector<Vec3>& path, const Grid& g, Vec3 goal);
+
+// one lidar turn's decision, the same for the page and the tools: replan() when the new boxes cut the path, and when there's
+// no way through, brake straight ahead at kBrake and hold where that ends. it can't do better than that, whatever is ahead:
+// told to stop on the spot it just slides further. if that leaves it inside the planner's margin of something it moves
+// over to the closest spot that isn't. from then on it plans again whenever retry is true, and keeps the hold
+// it has until that finds something. true when the path changed
+bool react(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grown, size_t new_from, Vec3 from, Vec3 goal,
+           Vec3& vel, bool retry);

@@ -76,6 +76,8 @@ struct Flight {
   // how far from the goal it was when a replan found no path, and how long before the path's end that was
   double stuck_dist = 0, stuck_early_s = 0;
   int replans = 0;
+  // times it found a way on after having given up
+  int recovered = 0;
   std::vector<double> replan_ms;
   // what it hit, and how wrong the estimate and how far off its path it was at the very end
   Hit hit = Hit::none;
@@ -168,15 +170,18 @@ inline Flight fly(std::vector<Vec3> path, Vec3 goal, const std::vector<Box>& box
       auto t0 = std::chrono::steady_clock::now();
       // the new path brakes from the speed it's going instead of stopping dead
       Vec3 v = e.v;
-      if (added && replan(path, g, grown, known, e.p, goal, &v)) {
+      // once it has given up it tries again every second
+      bool retry = i % 1000 == 50;
+      if ((added || retry) && react(path, g, grown, known, e.p, goal, v, retry)) {
         f.replan_ms.push_back(ms_since(t0));
         f.replans++;
-        if (path.empty()) {
-          // nowhere to go: hold where it is, and note where that happened
-          f.stuck = true;
+        // a way on after giving up
+        f.recovered += f.stuck;
+        f.stuck = gave_up(path, g, goal);
+        if (f.stuck) {
+          // nowhere to go: it brakes to a hold, note where that happened
           f.stuck_dist = norm(e.p - goal);
           f.stuck_early_s = std::max(0.0, (end_i - i) * DT - 3);
-          path = {e.p};
         }
         yaw = heading(e.q);
         start_i = i;

@@ -16,6 +16,7 @@ export interface Drone {
   _add_box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number;
   _path_len(): number;
   _replan_count(): number;
+  _is_stuck(): number;
   _est_now(): number;
   _est_prev(): number;
   _hits_ptr(): number;

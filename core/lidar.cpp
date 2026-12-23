@@ -87,3 +87,36 @@ bool replan(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grow
   if (braking && !path.empty()) path.insert(path.begin(), from);
   return true;
 }
+
+bool gave_up(const std::vector<Vec3>& path, const Grid& g, Vec3 goal) {
+  // paths end on the goal's cell center, so it's the cell that has to match
+  Vec3 end = path.back();
+  return g.ix(end.x) != g.ix(goal.x) || g.iy(end.y) != g.iy(goal.y) || g.iz(end.z) != g.iz(goal.z);
+}
+
+bool react(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grown, size_t new_from, Vec3 from, Vec3 goal,
+           Vec3& vel, bool retry) {
+  if (gave_up(path, g, goal)) {
+    if (!retry) return false;
+    // holding: a straight line to the goal stands in for the path it doesn't have, so replan() looks at every box
+    std::vector<Vec3> again = {from, goal};
+    if (!replan(again, g, grown, 0, from, goal, &vel)) vel = {};
+    if (again.empty()) return false;
+    path = again;
+    return true;
+  }
+  Vec3 v = vel;
+  if (!replan(path, g, grown, new_from, from, goal, &vel)) return false;
+  if (!path.empty()) return true;
+  // no way through: brake to a stop, unless it's standing still or that would end in the ground
+  Vec3 stop = from + v * (norm(v) / (2 * kBrake));
+  bool moving = norm(v) > 0 && stop.z > kReach;
+  vel = moving ? v : Vec3{};
+  path = {from};
+  if (moving) path.push_back(stop);
+  // stopped too close to something: over to the closest free cell, the same one a plan from there would start on
+  Vec3 end = path.back();
+  int i = g.ix(end.x), j = g.iy(end.y), k = g.iz(end.z);
+  if (g.blocked(i, j, k) && closest_free(g, end, i, j, k)) path.push_back(g.center(i, j, k));
+  return true;
+}
