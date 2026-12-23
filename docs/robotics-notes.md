@@ -522,3 +522,23 @@ Interview questions:
 - After a replan, why might a drone overshoot toward the obstacle it just saw, and how would you stop that?
 - Why fly the same trip with the same noise in both winds?
 - Where does a planning margin come from, and what eats into it?
+
+## Finding where it breaks
+
+1000 of 1000 doesn't say how close to the edge the drone is. A stress sweep does: keep the trips the same, make one thing worse in steps, and look for where the success rate falls. `tools/stress_eval.cpp` does that, 200 flights a level.
+
+- Same trips at every level. If each level flew new cities, some of the difference between two levels would just be easier cities.
+- Error bars. 200 of 200 isn't 100%, it's "probably above 98.1%". I use the Wilson interval because the simple one (p plus or minus 1.96 standard errors) gives a width of zero when nothing fails.
+- A limit should match something you can work out. One rotor falls off at 38% thrust lost because hovering already uses 62% of it. The lidar needs 3 to 4 m because stopping from 5 m/s at 5 m/s² takes 2.5 m, plus half a meter until the next scan, plus the drone's own reach. When the sim and the arithmetic agree I trust both more.
+- Sort failures by cause, then fly a few alone. The success rate says when it fails, only the trace says why.
+- Say what the model leaves out. It flies in 20 m/s of wind because there's no drag on the body, which is a fact about my model and not about the drone.
+
+The most useful thing it turned up is a priority problem. Height gets the thrust first and steering gets the rest, so when the drone wants to climb hard it can't brake sideways. Same kind of trade as the mixer, one loop further out.
+
+Where it lives: `tools/flight.h` (one flight and its conditions), `tools/stress_eval.cpp`, `results/limits.md`.
+
+Interview questions:
+- Your success rate is 100%. What do you do next?
+- How many flights do you need to claim 99%?
+- How do you tell a limit of the drone from a limit of the simulator?
+- Which axis should lose when there isn't enough thrust for everything?

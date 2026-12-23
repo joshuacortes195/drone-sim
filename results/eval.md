@@ -1,4 +1,6 @@
-# Batch evaluation (phase 7)
+# Batch evaluation
+
+This is the normal case. For how far the same flights can be pushed before they fail, see `results/limits.md`.
 
 Measured 2026-11-04 on my Intel Mac with `tools/batch_eval.cpp`, then rerun 2026-11-05 on the same Mac after the mixer change that fixed the one crash (see "The crash"). The results table is the rerun. The headline run is meant for my PC like phases 4 to 6a, so this table gets rerun there and both kept, labeled.
 

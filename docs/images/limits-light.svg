@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 756" width="860" height="756" role="img" aria-label="Share of flights that reach the goal as eight things get worse one at a time. The numbers are in results/limits.md" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
+<rect width="860" height="756" rx="8" fill="#ffffff"/>
+<text x="16" y="28" font-size="16" font-weight="600" fill="#191919">Flights that reach the goal, one thing made worse at a time</text>
+<text x="16" y="47" fill="#666666">Percent of 200 flights per dot over the same 200 cities. The band is the 95% interval.</text>
+<text x="52" y="78" font-weight="600" fill="#191919">Steady wind, m/s</text>
+<path d="M52 188.0H402" stroke="#e4e4e4"/>
+<text x="44" y="192.0" text-anchor="end" fill="#666666">0</text>
+<path d="M52 138.0H402" stroke="#e4e4e4"/>
+<text x="44" y="142.0" text-anchor="end" fill="#666666">50</text>
+<path d="M52 88.0H402" stroke="#e4e4e4"/>
+<text x="44" y="92.0" text-anchor="end" fill="#666666">100%</text>
+<text x="52.0" y="206" text-anchor="middle" fill="#666666">0</text>
+<text x="122.0" y="206" text-anchor="middle" fill="#666666">10</text>
+<text x="192.0" y="206" text-anchor="middle" fill="#666666">20</text>
+<text x="262.0" y="206" text-anchor="middle" fill="#666666">30</text>
+<text x="332.0" y="206" text-anchor="middle" fill="#666666">40</text>
+<text x="402.0" y="206" text-anchor="middle" fill="#666666">50</text>
+<path d="M172.4 88V188" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="166.4" y="180" text-anchor="end" fill="#666666">gale, 17.2</text>
+<path d="M52.0 88.0L108.0 88.1L164.0 88.0L192.0 88.5L227.0 89.7L262.0 98.7L332.0 135.6L402.0 186.1L402.0 188.0L332.0 149.2L262.0 108.6L227.0 95.0L192.0 92.3L164.0 89.9L108.0 90.8L52.0 89.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M52.0 88.0L108.0 88.5L164.0 88.0L192.0 89.5L227.0 91.5L262.0 103.0L332.0 142.5L402.0 188.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="52.0" cy="88.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="108.0" cy="88.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="164.0" cy="88.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="192.0" cy="89.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="227.0" cy="91.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="262.0" cy="103.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="142.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="402.0" cy="188.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="462" y="78" font-weight="600" fill="#191919">Gusts, m/s</text>
+<path d="M462 188.0H812" stroke="#e4e4e4"/>
+<text x="454" y="192.0" text-anchor="end" fill="#666666">0</text>
+<path d="M462 138.0H812" stroke="#e4e4e4"/>
+<text x="454" y="142.0" text-anchor="end" fill="#666666">50</text>
+<path d="M462 88.0H812" stroke="#e4e4e4"/>
+<text x="454" y="92.0" text-anchor="end" fill="#666666">100%</text>
+<text x="462.0" y="206" text-anchor="middle" fill="#666666">0</text>
+<text x="549.5" y="206" text-anchor="middle" fill="#666666">5</text>
+<text x="637.0" y="206" text-anchor="middle" fill="#666666">10</text>
+<text x="724.5" y="206" text-anchor="middle" fill="#666666">15</text>
+<text x="812.0" y="206" text-anchor="middle" fill="#666666">20</text>
+<path d="M462.0 88.0L514.5 88.0L567.0 88.3L602.0 88.8L637.0 90.7L672.0 95.0L724.5 106.6L812.0 134.1L812.0 147.8L724.5 118.4L672.0 103.5L637.0 97.0L602.0 93.0L567.0 91.6L514.5 89.9L462.0 89.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M462.0 88.0L514.5 88.0L567.0 89.0L602.0 90.0L637.0 93.0L672.0 98.5L724.5 112.0L812.0 141.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="462.0" cy="88.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="514.5" cy="88.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="567.0" cy="89.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="602.0" cy="90.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="637.0" cy="93.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="672.0" cy="98.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="724.5" cy="112.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="812.0" cy="141.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="52" y="254" font-weight="600" fill="#191919">GPS error, m</text>
+<path d="M52 364.0H402" stroke="#e4e4e4"/>
+<text x="44" y="368.0" text-anchor="end" fill="#666666">0</text>
+<path d="M52 314.0H402" stroke="#e4e4e4"/>
+<text x="44" y="318.0" text-anchor="end" fill="#666666">50</text>
+<path d="M52 264.0H402" stroke="#e4e4e4"/>
+<text x="44" y="268.0" text-anchor="end" fill="#666666">100%</text>
+<text x="56.7" y="382" text-anchor="middle" fill="#666666">0.01</text>
+<text x="205.1" y="382" text-anchor="middle" fill="#666666">0.1</text>
+<text x="353.6" y="382" text-anchor="middle" fill="#666666">1</text>
+<path d="M402.0 264V364" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="396.0" y="356" text-anchor="end" fill="#666666">everyday GPS, 2.12</text>
+<path d="M52.0 264.0L160.4 264.3L205.1 264.8L249.8 265.1L294.5 269.0L339.2 278.6L379.7 310.1L402.0 323.2L402.0 336.2L379.7 323.8L339.2 289.5L294.5 276.6L249.8 269.7L205.1 269.0L160.4 267.6L52.0 265.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M52.0 264.0L160.4 265.0L205.1 266.0L249.8 266.5L294.5 272.0L339.2 283.5L379.7 317.0L402.0 330.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="52.0" cy="264.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="160.4" cy="265.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="205.1" cy="266.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="249.8" cy="266.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="294.5" cy="272.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="339.2" cy="283.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="379.7" cy="317.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="402.0" cy="330.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="462" y="254" font-weight="600" fill="#191919">Lidar noise, m</text>
+<path d="M462 364.0H812" stroke="#e4e4e4"/>
+<text x="454" y="368.0" text-anchor="end" fill="#666666">0</text>
+<path d="M462 314.0H812" stroke="#e4e4e4"/>
+<text x="454" y="318.0" text-anchor="end" fill="#666666">50</text>
+<path d="M462 264.0H812" stroke="#e4e4e4"/>
+<text x="454" y="268.0" text-anchor="end" fill="#666666">100%</text>
+<text x="462.0" y="382" text-anchor="middle" fill="#666666">0.03</text>
+<text x="582.2" y="382" text-anchor="middle" fill="#666666">0.1</text>
+<text x="691.8" y="382" text-anchor="middle" fill="#666666">0.3</text>
+<text x="812.0" y="382" text-anchor="middle" fill="#666666">1</text>
+<path d="M462.0 264.0L502.5 266.4L531.2 269.8L582.2 271.4L622.6 274.7L651.4 274.7L691.8 280.4L812.0 305.2L812.0 318.9L691.8 291.7L651.4 284.6L622.6 284.6L582.2 280.1L531.2 277.8L502.5 272.3L462.0 265.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M462.0 264.0L502.5 268.5L531.2 273.0L582.2 275.0L622.6 279.0L651.4 279.0L691.8 285.5L812.0 312.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="462.0" cy="264.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="502.5" cy="268.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="531.2" cy="273.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="582.2" cy="275.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="622.6" cy="279.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="651.4" cy="279.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="691.8" cy="285.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="812.0" cy="312.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="52" y="430" font-weight="600" fill="#191919">How far the lidar sees, m (one unknown box)</text>
+<path d="M52 540.0H402" stroke="#e4e4e4"/>
+<text x="44" y="544.0" text-anchor="end" fill="#666666">0</text>
+<path d="M52 490.0H402" stroke="#e4e4e4"/>
+<text x="44" y="494.0" text-anchor="end" fill="#666666">50</text>
+<path d="M52 440.0H402" stroke="#e4e4e4"/>
+<text x="44" y="444.0" text-anchor="end" fill="#666666">100%</text>
+<text x="52.0" y="558" text-anchor="middle" fill="#666666">6</text>
+<text x="122.0" y="558" text-anchor="middle" fill="#666666">5</text>
+<text x="192.0" y="558" text-anchor="middle" fill="#666666">4</text>
+<text x="262.0" y="558" text-anchor="middle" fill="#666666">3</text>
+<text x="332.0" y="558" text-anchor="middle" fill="#666666">2</text>
+<text x="402.0" y="558" text-anchor="middle" fill="#666666">1</text>
+<path d="M52.0 441.7L122.0 442.4L192.0 449.4L262.0 512.3L332.0 532.3L402.0 538.1L402.0 540.0L332.0 538.0L262.0 523.6L192.0 458.9L122.0 448.3L52.0 447.1Z" fill="#257de0" opacity="0.18"/>
+<path d="M52.0 443.5L122.0 444.5L192.0 453.5L262.0 518.5L332.0 536.0L402.0 540.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="52.0" cy="443.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="122.0" cy="444.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="192.0" cy="453.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="262.0" cy="518.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="536.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="402.0" cy="540.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="462" y="430" font-weight="600" fill="#191919">Unknown boxes on the path</text>
+<path d="M462 540.0H812" stroke="#e4e4e4"/>
+<text x="454" y="544.0" text-anchor="end" fill="#666666">0</text>
+<path d="M462 490.0H812" stroke="#e4e4e4"/>
+<text x="454" y="494.0" text-anchor="end" fill="#666666">50</text>
+<path d="M462 440.0H812" stroke="#e4e4e4"/>
+<text x="454" y="444.0" text-anchor="end" fill="#666666">100%</text>
+<text x="462.0" y="558" text-anchor="middle" fill="#666666">0</text>
+<text x="520.3" y="558" text-anchor="middle" fill="#666666">1</text>
+<text x="578.7" y="558" text-anchor="middle" fill="#666666">2</text>
+<text x="637.0" y="558" text-anchor="middle" fill="#666666">4</text>
+<text x="695.3" y="558" text-anchor="middle" fill="#666666">8</text>
+<text x="753.7" y="558" text-anchor="middle" fill="#666666">16</text>
+<text x="812.0" y="558" text-anchor="middle" fill="#666666">32</text>
+<path d="M462.0 440.0L520.3 440.1L578.7 440.8L637.0 441.1L695.3 441.1L753.7 440.8L812.0 440.1L812.0 442.8L753.7 445.0L695.3 445.7L637.0 445.7L578.7 445.0L520.3 442.8L462.0 441.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M462.0 440.0L520.3 440.5L578.7 442.0L637.0 442.5L695.3 442.5L753.7 442.0L812.0 440.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="462.0" cy="440.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="520.3" cy="440.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="578.7" cy="442.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="637.0" cy="442.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="695.3" cy="442.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="753.7" cy="442.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="812.0" cy="440.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="52" y="606" font-weight="600" fill="#191919">Extra weight, kg</text>
+<path d="M52 716.0H402" stroke="#e4e4e4"/>
+<text x="44" y="720.0" text-anchor="end" fill="#666666">0</text>
+<path d="M52 666.0H402" stroke="#e4e4e4"/>
+<text x="44" y="670.0" text-anchor="end" fill="#666666">50</text>
+<path d="M52 616.0H402" stroke="#e4e4e4"/>
+<text x="44" y="620.0" text-anchor="end" fill="#666666">100%</text>
+<text x="52.0" y="734" text-anchor="middle" fill="#666666">0</text>
+<text x="136.3" y="734" text-anchor="middle" fill="#666666">0.2</text>
+<text x="220.7" y="734" text-anchor="middle" fill="#666666">0.4</text>
+<text x="305.0" y="734" text-anchor="middle" fill="#666666">0.6</text>
+<text x="389.3" y="734" text-anchor="middle" fill="#666666">0.8</text>
+<path d="M402.0 616V716" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="396.0" y="630" text-anchor="end" fill="#666666">its own lidar, 0.83</text>
+<path d="M52.0 616.0L136.3 616.0L178.5 616.3L220.7 618.0L262.8 635.1L305.0 685.6L347.2 714.1L402.0 714.1L402.0 716.0L347.2 716.0L305.0 697.4L262.8 646.9L220.7 623.7L178.5 619.6L136.3 617.9L52.0 617.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M52.0 616.0L136.3 616.0L178.5 617.0L220.7 620.0L262.8 640.5L305.0 692.0L347.2 716.0L402.0 716.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="52.0" cy="616.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="136.3" cy="616.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="178.5" cy="617.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="220.7" cy="620.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="262.8" cy="640.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="305.0" cy="692.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="347.2" cy="716.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="402.0" cy="716.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="462" y="606" font-weight="600" fill="#191919">Thrust lost on one rotor, %</text>
+<path d="M462 716.0H812" stroke="#e4e4e4"/>
+<text x="454" y="720.0" text-anchor="end" fill="#666666">0</text>
+<path d="M462 666.0H812" stroke="#e4e4e4"/>
+<text x="454" y="670.0" text-anchor="end" fill="#666666">50</text>
+<path d="M462 616.0H812" stroke="#e4e4e4"/>
+<text x="454" y="620.0" text-anchor="end" fill="#666666">100%</text>
+<text x="462.0" y="734" text-anchor="middle" fill="#666666">0</text>
+<text x="532.0" y="734" text-anchor="middle" fill="#666666">10</text>
+<text x="602.0" y="734" text-anchor="middle" fill="#666666">20</text>
+<text x="672.0" y="734" text-anchor="middle" fill="#666666">30</text>
+<text x="742.0" y="734" text-anchor="middle" fill="#666666">40</text>
+<text x="812.0" y="734" text-anchor="middle" fill="#666666">50</text>
+<path d="M462.0 616.0L602.0 616.0L672.0 616.1L707.0 616.5L742.0 627.6L777.0 670.1L812.0 712.4L812.0 715.7L777.0 683.5L742.0 637.7L707.0 620.3L672.0 618.8L602.0 617.9L462.0 617.9Z" fill="#257de0" opacity="0.18"/>
+<path d="M462.0 616.0L602.0 616.0L672.0 616.5L707.0 617.5L742.0 632.0L777.0 677.0L812.0 715.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="462.0" cy="616.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="602.0" cy="616.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="672.0" cy="616.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="707.0" cy="617.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="742.0" cy="632.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="777.0" cy="677.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="812.0" cy="715.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+</svg>
