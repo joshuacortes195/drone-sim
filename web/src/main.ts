@@ -215,17 +215,21 @@ window.addEventListener('resize', () => {
 const camButton = document.getElementById('cam') as HTMLButtonElement;
 // react owns the button text so the label can cross fade with the icon swap
 const camRoot = createRoot(camButton);
-camRoot.render(createElement(IconSwap, { swapKey: 'top down view (c)', children: 'top down view (c)' }));
+const camLabel = (text: string) =>
+  camRoot.render(createElement(IconSwap, { swapKey: text, children: [text, createElement('span', { className: 'hint', key: 'hint' }, ' (c)')] }));
+camLabel('map view');
 function toggleCamera() {
   camera = camera === chase ? top : chase;
   arrow.visible = camera === top;
   // the label for the view the button switches to
-  const label = camera === chase ? 'top down view (c)' : 'chase view (c)';
-  camRoot.render(createElement(IconSwap, { swapKey: label, children: label }));
+  camLabel(camera === chase ? 'map view' : 'chase view');
 }
 camButton.addEventListener('click', toggleCamera);
 window.addEventListener('keydown', (e) => {
+  // leaves copy and other shortcuts alone
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   if (e.key === 'c') toggleCamera();
+  if (e.key === 'b') dropInPath();
 });
 
 // plans a path from where the drone is to goal i and starts flying it, skipping goals it can't reach.
@@ -330,12 +334,87 @@ function dropCube() {
   scene.add(cubeMesh);
 }
 
+// the "drop a box in its path" button. the box lands this far ahead along the path, and stays this far from the end of
+// the path and from every goal on the route, so it can still get to all of them
+const BOX_AHEAD_M = 9, BOX_CLEAR_M = 3;
+const boxNote = document.getElementById('boxnote') as HTMLElement;
+// waiting for a leg with enough room, the box it's watching for, and when the message under the button goes away
+let boxWaiting = false;
+let watching: THREE.Vector3 | null = null;
+let boxNoteUntil = Infinity;
+function sayBox(text: string, seconds = Infinity) {
+  boxNote.textContent = text;
+  boxNoteUntil = sim._sim_tick() + seconds * 1000;
+}
+
+// the first spot far enough ahead on the path it's flying, or null when there's no room left on this one
+function spotAhead(): THREE.Vector3 | null {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i + 2 < shownPath.length; i += 3) pts.push(new THREE.Vector3(shownPath[i], shownPath[i + 1], shownPath[i + 2]));
+  const at = new THREE.Vector3(now[0], now[1], now[2]);
+  // where on the path the drone is: the closest point on any leg
+  const leg = new THREE.Line3(), p = new THREE.Vector3();
+  let best = Infinity, bestI = 0;
+  const on = new THREE.Vector3();
+  for (let i = 1; i < pts.length; i++) {
+    leg.set(pts[i - 1], pts[i]).closestPointToPoint(at, true, p);
+    if (p.distanceTo(at) < best) best = p.distanceTo(at), bestI = i, on.copy(p);
+  }
+  if (!bestI) return null;
+  // walks down the rest of the path half a meter at a time until a spot fits
+  const rest = [on, ...pts.slice(bestI)], end = pts[pts.length - 1];
+  const near = (a: THREE.Vector3, b: THREE.Vector3) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z)) < BOX_CLEAR_M;
+  const stops = [...goals, HOME].map((g) => new THREE.Vector3(...g));
+  let walked = 0;
+  for (let i = 1; i < rest.length; i++) {
+    const L = rest[i].distanceTo(rest[i - 1]);
+    for (let d = 0; d < L; d += 0.5) {
+      p.lerpVectors(rest[i - 1], rest[i], d / L);
+      if (walked + d >= BOX_AHEAD_M && p.distanceTo(at) > 7 && !near(p, end) && !stops.some((g) => near(p, g))) return p.clone();
+    }
+    walked += L;
+  }
+  return null;
+}
+
+// puts a 2 m cube on the path ahead. the drone isn't told, so its lidar has to find it
+function dropInPath() {
+  if (sim._is_crashed()) return sayBox('it crashed, reset it first', 6);
+  if (stuck || finished || landing) return sayBox('it isn\'t going anywhere right now, pick a mission first', 6);
+  const at = spotAhead();
+  if (!at) {
+    // too close to the end of this path, so it goes on the next one
+    boxWaiting = true;
+    return sayBox('almost at its goal, the box goes on the next leg');
+  }
+  boxWaiting = false;
+  const b = [at.x - 1, at.y - 1, Math.max(0, at.z - 1), at.x + 1, at.y + 1, at.z + 1] as const;
+  if (!sim._add_box(...b)) return;
+  const mesh = buildUnknown(...b);
+  scene.add(mesh);
+  dropped.push(mesh);
+  watching = at;
+  sayBox('box dropped, nobody told the drone', 8);
+}
+document.getElementById('dropbox')!.addEventListener('click', dropInPath);
+
 // moves on to the next goal once the path is flown and the drone is close enough to its end
 // plain squared distance instead of Math.hypot, whose rounding can differ between browsers
 function updateMission() {
   // the lidar made it replan: keep the old path faded for 2 s and draw the new one
   if (sim._replan_count() !== replans) {
     replans = sim._replan_count();
+    // the box from the button got found, says from how far away
+    if (watching) {
+      const m = watching.distanceTo(new THREE.Vector3(now[0], now[1], now[2])) - 1;
+      sayBox(
+        sim._path_len() > 1
+          ? `its lidar saw the box ${m.toFixed(0)} m away and it planned a new path`
+          : `its lidar saw the box ${m.toFixed(0)} m away but there's no way round`,
+        8,
+      );
+      watching = null;
+    }
     setPath(oldPath, shownPath);
     oldPathUntil = sim._sim_tick() + 2000;
     drawPath();
@@ -418,6 +497,9 @@ function afterStep() {
   // the old path fades out 2 s after a replan
   if (oldPath.visible && tick >= oldPathUntil) oldPath.visible = false;
   dropCube();
+  // a box that's waiting drops once the drone is under way on a leg with room for it
+  if (boxWaiting && tick % 100 === 0 && Math.hypot(now[3], now[4], now[5]) > 2 && spotAhead()) dropInPath();
+  if (tick >= boxNoteUntil) sayBox('');
 }
 
 // chase camera eases toward a spot 3 m behind and 1 m above the drone, along its heading
@@ -568,6 +650,9 @@ function resetAll() {
   if (cubeMesh) scene.remove(cubeMesh);
   cubeMesh = null;
   replans = 0;
+  boxWaiting = false;
+  watching = null;
+  sayBox('');
   hitsShown = -1;
   errSum = 0;
   backlog = 0;
@@ -597,7 +682,7 @@ installInteractions();
 createRoot(document.getElementById('controls')!).render(createElement(Panel, { actions }));
 
 // numbers for the readout, reset every half second
-const hud = document.getElementById('hud') as HTMLElement;
+const hudFly = document.querySelector('#hud .fly') as HTMLElement, hudPerf = document.querySelector('#hud .perf') as HTMLElement;
 let frames = 0;
 let stepsDone = 0;
 let physicsMs = 0;
@@ -660,10 +745,10 @@ function frame(t: number) {
   if (t - windowStart >= 500) {
     const seconds = (t - windowStart) / 1000;
     const speed = Math.hypot(now[3], now[4], now[5]);
-    hud.textContent =
-      `${(frames / seconds).toFixed(0)} fps · ${(stepsDone / seconds).toFixed(0)} steps/s · ` +
-      `${(physicsMs / frames).toFixed(2)} ms physics/frame · ${speed.toFixed(1)} m/s · alt ${now[2].toFixed(1)} m · ` +
-      `${replans} replan${replans === 1 ? '' : 's'}`;
+    hudFly.textContent = `${speed.toFixed(1)} m/s · alt ${now[2].toFixed(1)} m · ${replans} replan${replans === 1 ? '' : 's'}`;
+    hudPerf.textContent =
+      ` · ${(frames / seconds).toFixed(0)} fps · ${(stepsDone / seconds).toFixed(0)} steps/s · ` +
+      `${(physicsMs / frames).toFixed(2)} ms physics/frame`;
     setReadout({ windX: windBuf[0], windY: windBuf[1], windZ: windBuf[2] });
     watchSpeed(frames / seconds);
     frames = 0;

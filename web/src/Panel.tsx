@@ -15,8 +15,17 @@ export interface Actions {
   startMission(m: Mission): void;
 }
 
-// slider ranges: breeze up to 8 m/s (the hover test's breeze), gusts up to 3 m/s
-const BREEZE_MAX = 8, GUSTS_MAX = 3;
+// one tap winds, breeze and gusts in m/s, with how many of 200 test flights got to their goal in that wind
+// (results/limits.md). the gale is where it starts to struggle
+const WINDS = [
+  { name: 'calm', breeze: 0, gusts: 0, made: 200 },
+  { name: 'breeze', breeze: 4, gusts: 1.5, made: 200 },
+  { name: 'gale', breeze: 20, gusts: 7.5, made: 185 },
+];
+const FLOWN = 200;
+
+// slider ranges, up to the strongest preset
+const BREEZE_MAX = 20, GUSTS_MAX = 7.5;
 
 // phones and narrow windows start with the panel folded up so the sim gets the whole screen
 const FOLDED = window.matchMedia('(pointer: coarse), (max-width: 700px)').matches;
@@ -135,6 +144,15 @@ export function Panel({ actions }: { actions: Actions }) {
     actions.setWind(breeze, v);
   }
 
+  // sets both sliders from a preset
+  function pickWind(w: (typeof WINDS)[number]) {
+    setBreeze(w.breeze);
+    setGusts(w.gusts);
+    actions.setWind(w.breeze, w.gusts);
+  }
+  // the preset the sliders are sitting on, none once they've been moved
+  const wind = WINDS.find((w) => w.breeze === breeze && w.gusts === gusts);
+
   // flips the everyday gps on or off
   function toggleGps() {
     setNoisyGps(!noisyGps);
@@ -158,7 +176,7 @@ export function Panel({ actions }: { actions: Actions }) {
       <CrashBanner onReset={actions.reset} />
       <section className="controls">
         <header>
-          <h1>controls</h1>
+          <h2>controls</h2>
           {/* the show and hide label fades when the panel folds */}
           <button onClick={() => setOpen(!open)} aria-expanded={open}>
             <IconSwap swapKey={open ? 'hide' : 'show'}>{open ? 'hide' : 'show'}</IconSwap>
@@ -177,6 +195,20 @@ export function Panel({ actions }: { actions: Actions }) {
                   drop a box
                 </button>
               </PickRow>
+            </fieldset>
+            {/* wind presets, with how often the drone made it through that wind */}
+            <fieldset className="tap">
+              <legend>wind</legend>
+              <PickRow activeKey={wind?.name ?? 'custom'}>
+                {WINDS.map((w) => (
+                  <button key={w.name} aria-pressed={w === wind} onClick={() => pickWind(w)}>
+                    {w.name}
+                  </button>
+                ))}
+              </PickRow>
+              <p className="measured" aria-live="polite">
+                {wind ? `${wind.made} of ${FLOWN} test flights reached the goal` : 'your own mix'}
+              </p>
             </fieldset>
             {/* rubber band sliders, they update live while dragged */}
             <div className="slider-row">

@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Drone Sim</title>
+    <meta name="description" content="A simulated drone that plans its own way through a city and finds a new one when its lidar sees something it wasn't told about." />
     <!-- empty icon so the browser stops asking for a favicon.ico that isn't there -->
     <link rel="icon" href="data:," />
     <style>
@@ -17,22 +18,38 @@
       /* full screen page for the 3d view */
       html, body { margin: 0; height: 100%; overflow: hidden; background: #cfd8e3; }
       /* frosted look for everything floating over the scene, so it reads against sky, glass and asphalt alike */
-      .bar span, .bar button, .panel, .controls {
+      .intro, #hud, .panel, .controls {
         background: var(--glass); border: 1px solid rgba(29, 39, 51, 0.1);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
       }
       /* a clear ring on whatever the keyboard is on */
-      button:focus-visible, input:focus-visible, [role='slider']:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+      button:focus-visible, a:focus-visible, input:focus-visible, [role='slider']:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
       canvas { display: block; }
-      /* styling for the readout and camera button in the top left corner */
+      /* styling for the top left corner: the name card and the readout under it */
       .bar {
         position: fixed; top: 8px; left: 8px; right: 264px;
-        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
         font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--ink);
+        /* the empty space around the card lets taps through to the city */
+        pointer-events: none;
       }
-      .bar span { padding: 4px 8px; border-radius: 6px; }
-      /* the camera button stays white so it reads as a button, not another readout */
-      .bar button { font: inherit; color: var(--ink); background: #fff; border-color: var(--line); border-radius: 6px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+      .bar > * { pointer-events: auto; }
+      #hud { padding: 4px 8px; border-radius: 6px; }
+      /* the card with the name, what this is, and the box, camera and code buttons */
+      .intro { box-sizing: border-box; max-width: 440px; padding: 10px; border-radius: 8px; }
+      .intro h1 { margin: 0; font-size: 15px; font-weight: 600; }
+      .intro p { margin: 2px 0 0; text-wrap: pretty; }
+      .intro .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .intro button, .intro a {
+        display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 4px 12px;
+        font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px;
+        text-decoration: none; cursor: pointer;
+      }
+      /* the one thing to try first, filled in */
+      .intro #dropbox { color: #fff; background: var(--accent-strong); border-color: var(--accent-strong); }
+      /* what happened to the last box, gone when there's nothing to say */
+      .intro .boxnote { margin-top: 8px; color: var(--muted); }
+      .intro .boxnote:empty { display: none; }
       /* styling for the bottom left panel with the error plot and the color key */
       .panel {
         position: fixed; left: 8px; bottom: 8px; width: min(340px, calc(100vw - 32px));
@@ -54,16 +71,16 @@
         max-height: calc(100vh - 16px); overflow-y: auto;
       }
       .controls header { display: flex; align-items: center; }
-      .controls h1 { flex: 1; margin: 0; font-size: 12px; font-weight: 600; }
-      .controls .body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-      .controls button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
-      .controls button:hover, .bar button:hover { border-color: var(--ink); }
+      .controls h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 600; }
+      .controls .body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+      .controls button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; min-height: 44px; min-width: 44px; cursor: pointer; }
+      .controls button:hover, .intro button:hover, .intro a:hover { border-color: var(--ink); }
       .controls label { display: flex; flex-direction: column; gap: 2px; }
       /* one slider with its text above it */
       .controls .slider-row { display: flex; flex-direction: column; gap: 2px; }
-      /* the two checkboxes sit beside their text */
-      .controls label.check { flex-direction: row; align-items: flex-start; gap: 6px; }
-      .controls label.check input { margin: 2px 0 0; accent-color: var(--accent); }
+      /* the two checkboxes sit beside their text, the whole 44 px row is the tap target */
+      .controls label.check { flex-direction: row; align-items: center; gap: 6px; min-height: 44px; }
+      .controls label.check input { margin: 0; accent-color: var(--accent); }
       /* goal or box buttons side by side, the picked one filled in */
       .controls fieldset { display: block; margin: 0; padding: 0; border: 0; }
       /* the row of picked-one buttons, a glide pill slides behind the picked one */
@@ -80,24 +97,29 @@
       .wind { display: flex; align-items: center; gap: 6px; }
       .wind svg { fill: var(--ink); }
       .wind .ring { fill: none; stroke: var(--line); }
+      /* the measured success rate under the wind presets */
+      .measured { margin: 4px 0 0; color: var(--muted); }
       .status { margin: 8px 0 0; color: var(--muted); }
-      /* red banner across the top when the drone hits something */
+      /* red banner over the drone when it hits something, low enough to clear the name card */
       .crash {
-        position: fixed; top: 48px; left: 50%; transform: translateX(-50%);
+        position: fixed; top: 32%; left: 50%; transform: translateX(-50%); white-space: nowrap;
         padding: 8px 14px; border-radius: 8px; background: #b3261e; color: #fff;
         font: 600 14px/1.4 ui-monospace, Menlo, monospace;
       }
-      .crash button { margin-left: 10px; font: inherit; color: #b3261e; background: #fff; border: 0; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
-      /* fingers need bigger targets than a mouse */
+      .crash button { margin-left: 10px; font: inherit; color: #b3261e; background: #fff; border: 0; border-radius: 6px; padding: 2px 12px; min-height: 44px; cursor: pointer; }
+      /* touch screens have no keyboard, so no key hints, and a bit more room in the buttons */
       @media (pointer: coarse) {
-        .bar button, .controls button { min-height: 44px; padding: 6px 12px; }
-        /* the whole checkbox row is the tap target, text and box centered in a 44 px row */
-        .controls label.check { min-height: 44px; align-items: center; }
+        .controls button { padding: 6px 12px; }
+        .hint { display: none; }
       }
       /* on a narrow screen the readout and the controls each get the full width, the controls scroll inside
          themselves instead of covering the city, and the plot gets shorter */
       @media (max-width: 700px) {
         .bar { right: 8px; }
+        .intro { max-width: none; width: 100%; }
+        /* the readout keeps the flight numbers and drops the frame timings */
+        #hud .perf { display: none; }
+        .intro button, .intro a { padding: 4px 10px; }
         .controls { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 55vh; overflow-y: auto; }
         /* the open controls stay on top of anything they touch */
         .controls { z-index: 1; }
@@ -112,8 +134,17 @@
   </head>
   <body>
     <div class="bar">
-      <button id="cam">top down view (c)</button>
-      <span id="hud">loading</span>
+      <header class="intro">
+        <h1>Drone Sim</h1>
+        <p>This drone plans its own way through the city and finds a new one when its lidar sees something it wasn't told about.</p>
+        <div class="row">
+          <button id="dropbox">Drop a box in its path<span class="hint">&nbsp;(b)</span></button>
+          <button id="cam">map view</button>
+          <a href="https://github.com/joshuacortes195/drone-sim">code</a>
+        </div>
+        <p class="boxnote" id="boxnote" role="status"></p>
+      </header>
+      <div id="hud"><span class="fly">loading</span><span class="perf"></span></div>
     </div>
     <div id="controls"></div>
     <div class="panel">
