@@ -1,27 +1,14 @@
 // flies the whole stack over many seeded cities for results/eval.md: plan, fly on the rtk estimate with the lidar on,
 // replan when it sees something, in calm air and in wind. prints success rate, planning time, path length against a
 // straight line, tracking error and estimation error
-#include "controller.h"
-#include "estimator.h"
-#include "lidar.h"
-#include "map.h"
-#include "planner.h"
-#include "quad.h"
-#include "route.h"
-#include "wind.h"
+#include "flight.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <random>
 #include <vector>
-
-// milliseconds since t
-static double ms_since(std::chrono::steady_clock::time_point t) {
-  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
-}
 
 // prints the median, 95th percentile and worst of a list
 static void summary(const char* name, std::vector<double> v) {
@@ -38,126 +25,8 @@ static double length(const std::vector<Vec3>& path) {
   return L;
 }
 
-// the settings for the whole run, printed with the results
-const double CRUISE = 5, ACCEL = 3, DT = 0.001;
-// a flight gets this long in all, then it counts as out of time
-const double TIME_LIMIT_S = 120;
-// success means ending this close to the goal, with no crash, inside the time limit
-const double ARRIVED_M = 1;
 // the windy runs: a breeze from the west plus gusts, the middle of the wind_report grid
 const double BREEZE = 4, GUSTS = 1.5;
-
-// what happened on one flight
-struct Flight {
-  bool crashed = false, timed_out = false, stuck = false;
-  double end_error = 0, track_rms = 0, est_rms = 0, seconds = 0;
-  // the most the drone tipped from level on the whole flight, degrees
-  double max_tilt = 0;
-  // how far from the goal it was when a replan found no path, and how long before the path's end that was
-  double stuck_dist = 0, stuck_early_s = 0;
-  int replans = 0;
-  std::vector<double> replan_ms;
-};
-
-// flies a planned path to goal through the city on the rtk estimate with the lidar on, in this wind
-static Flight fly(std::vector<Vec3> path, Vec3 goal, const std::vector<Box>& boxes, double breeze, double gusts,
-                  unsigned seed) {
-  QuadParams P;
-  Controller c;
-  QuadState s;
-  s.p = path[0];
-  double yaw = follow(path, 0, CRUISE, ACCEL).yaw;
-  s.q = axis_angle({0, 0, 1}, yaw);
-  double w = std::sqrt(P.mass * 9.81 / (4 * P.k_f));
-  s.rotor = {w, w, w, w};
-
-  // what the drone knows: the city grid and the grown buildings
-  Grid g = city_grid(boxes);
-  std::vector<Box> grown;
-  for (const Box& b : boxes) grown.push_back(grow(b, kMargin));
-
-  // rtk sensors and the estimator, the gyro calibrated for 1 s first like the page, and the wind starting calm
-  Noise n = rtk();
-  Sensors sn = make_sensors(n, seed);
-  Estimator est = make_estimator(s, n);
-  Vec3 gsum;
-  for (int i = 0; i < 1000; i++) gsum = gsum + read_imu(sn, P, s, DT).gyro;
-  est.gyro_bias = gsum * DT;
-  // the gust stream gets its own seed range, well away from every trip's sensor seed
-  Wind wnd = make_wind({breeze, 0, 0}, gusts, seed + 10000);
-  Lidar L;
-
-  Flight f;
-  double track_sum = 0, est_sum = 0;
-  // when the current path started, and when to stop: its flight time plus 3 s to settle
-  int start_i = 0, end_i = int(std::lround((path_time(path, CRUISE, ACCEL) + 3) / DT));
-  const int limit_i = int(std::lround(TIME_LIMIT_S / DT));
-  // steps actually flown, for the rms and the flight time
-  int done = 0;
-  // how fast it was going at the last replan, the path brakes from it first
-  Vec3 v0;
-  for (int i = 1; i <= end_i; i++) {
-    if (i > limit_i) {
-      f.timed_out = true;
-      break;
-    }
-    double t = (i - start_i) * DT;
-    // the wind this step, felt by the imu and the physics alike
-    Vec3 air = wind_step(wnd, DT);
-    // imu every step, gps and magnetometer at 10 Hz
-    predict(est, read_imu(sn, P, s, DT, air), DT);
-    if (i % 100 == 0) {
-      gps(est, read_gps(sn, s));
-      mag(est, read_mag(sn, s));
-    }
-    QuadState e = estimate(est);
-
-    // lidar at 10 Hz, half a period off the gps, and a replan when new cells cut the path (core/lidar.cpp's rule)
-    if (i % 100 == 50) {
-      size_t known = grown.size();
-      bool added = add_hits(g, grown, scan(L, sn, s, e, boxes), boxes, e.p);
-      auto t0 = std::chrono::steady_clock::now();
-      // the new path brakes from the speed it's going instead of stopping dead
-      Vec3 v = e.v;
-      if (added && replan(path, g, grown, known, e.p, goal, &v)) {
-        f.replan_ms.push_back(ms_since(t0));
-        f.replans++;
-        if (path.empty()) {
-          // nowhere to go: hold where it is, and note where that happened
-          f.stuck = true;
-          f.stuck_dist = norm(e.p - goal);
-          f.stuck_early_s = std::max(0.0, (end_i - i) * DT - 3);
-          path = {e.p};
-        }
-        yaw = heading(e.q);
-        start_i = i;
-        v0 = v;
-        end_i = i + int(std::lround((path_time(path, CRUISE, ACCEL, v0) + 3) / DT));
-        t = 0;
-      }
-    }
-
-    Setpoint sp = follow(path, t, CRUISE, ACCEL, yaw, v0);
-    s = step(P, s, control(c, P, e, sp, DT), DT, air);
-    done++;
-    // how far the real drone is from where it was told to be, and from where it thinks it is
-    track_sum += norm(s.p - sp.pos) * norm(s.p - sp.pos);
-    est_sum += norm(e.p - s.p) * norm(e.p - s.p);
-    // how far it's tipped from level right now
-    f.max_tilt = std::max(f.max_tilt, std::acos(std::clamp(rotate(s.q, {0, 0, 1}).z, -1.0, 1.0)) * 180 / 3.14159265358979);
-    // a crash ends the flight, like the page
-    if (crashed(s.p, boxes)) {
-      f.crashed = true;
-      break;
-    }
-  }
-  int steps = std::max(1, done);
-  f.seconds = steps * DT;
-  f.track_rms = std::sqrt(track_sum / steps);
-  f.est_rms = std::sqrt(est_sum / steps);
-  f.end_error = norm(s.p - goal);
-  return f;
-}
 
 // everything recorded for one wind setting
 struct Tally {
@@ -236,21 +105,16 @@ int main(int argc, char** argv) {
   int no_path = 0;
   std::vector<double> plan_ms, ratio, straight;
   Tally calm, windy;
+  Conditions windy_air;
+  windy_air.breeze = BREEZE;
+  windy_air.gusts = GUSTS;
 
   for (uint32_t seed = uint32_t(first); seed < uint32_t(first + seeds); seed++) {
-    // a seeded city and a random start and goal at least 20 m apart in free space. a different random stream from
-    // plan_report and lidar_report, so these are new trips
-    std::vector<Box> boxes = city(seed);
+    // a seeded city and a random start and goal at least 20 m apart in free space
+    Trip trip = make_trip(seed);
+    const std::vector<Box>& boxes = trip.boxes;
+    const Vec3 a = trip.start, b = trip.goal;
     Grid g = city_grid(boxes);
-    std::mt19937 rng(seed + 20000);
-    auto spot = [&] {
-      while (true) {
-        int i = rng() % g.nx, j = rng() % g.ny, k = rng() % g.nz;
-        if (!g.blocked(i, j, k)) return g.center(i, j, k);
-      }
-    };
-    Vec3 a = spot(), b = spot();
-    while (norm(b - a) < 20) b = spot();
 
     // plans once and times it, a planning failure counts against the success rate in both winds
     std::vector<Box> grown;
@@ -270,8 +134,8 @@ int main(int argc, char** argv) {
     straight.push_back(norm(b - a));
 
     // the same trip and sensor noise, once in calm air and once in the wind
-    count(calm, fly(path, b, boxes, 0, 0, seed + 30000), seed);
-    count(windy, fly(path, b, boxes, BREEZE, GUSTS, seed + 30000), seed);
+    count(calm, fly(path, b, boxes, {}, seed + 30000), seed);
+    count(windy, fly(path, b, boxes, windy_air, seed + 30000), seed);
   }
 
   std::printf("%d seeded cities (seeds %d to %d), one random trip each, start and goal in free space at least 20 m apart\n",

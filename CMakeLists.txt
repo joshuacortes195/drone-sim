@@ -66,6 +66,12 @@ if(NOT EMSCRIPTEN)
   target_compile_options(batch_eval PRIVATE ${WARN_FLAGS})
   target_link_libraries(batch_eval PRIVATE core)
 
+  # the same flights with the conditions made worse until it fails, for results/limits.md
+  find_package(Threads REQUIRED)
+  add_executable(stress_eval tools/stress_eval.cpp)
+  target_compile_options(stress_eval PRIVATE ${WARN_FLAGS})
+  target_link_libraries(stress_eval PRIVATE core Threads::Threads)
+
   # flies the page's lawnmower search through its own bindings and measures how much ground it covered, for results/search.md
   add_executable(search_report tools/search_report.cpp wasm/bindings.cpp)
   target_include_directories(search_report SYSTEM PRIVATE tests/stub)
