@@ -26,9 +26,9 @@ static Cause cause_of(const Flight& f) {
   if (!f.crashed && !f.timed_out && f.end_error < ARRIVED_M) return OK;
   if (f.max_tilt > LOST_TILT) return LOST_CONTROL;
   if (f.end_est > SLACK) return BAD_ESTIMATE;
-  // a replan found no way through while it was still away from the goal, so it held there. sometimes it was going too
-  // fast to hold and hit something, but the missing path is what did it
-  if (f.stuck && f.stuck_dist > ARRIVED_M) return GAVE_UP;
+  // a replan found no way through, so it was told to hold where it was and never tried again. sometimes it was going
+  // too fast for that and hit something, but the missing path is what did it
+  if (f.stuck && (!f.crashed || f.stuck_dist > ARRIVED_M)) return GAVE_UP;
   if (f.hit == Hit::unknown) return HIT_UNKNOWN;
   if (f.hit == Hit::building) return HIT_BUILDING;
   if (f.hit == Hit::ground) return HIT_GROUND;
@@ -86,34 +86,37 @@ struct Setup {
   void gps(double xy) { how.noise.gps_xy = xy, how.noise.gps_z = 2 * xy; }
 };
 
-// one thing to make worse: its levels, starting at the normal setting, and how to apply one
+// one thing to make worse: its levels and how to apply one
 struct Sweep {
   const char *name, *unit;
   std::vector<double> levels;
   std::function<void(Setup&, double)> set;
 };
 
-static const std::vector<double> kWind = {0, 4, 8, 12, 16, 20};
+static const std::vector<double> kWind = {4, 8, 12, 16, 20};
 static const std::vector<Sweep> kSweeps = {
-    {"breeze", "m/s", {0, 8, 16, 20, 25, 30, 35, 40, 50}, [](Setup& s, double v) { s.how.breeze = v; }},
-    {"gusts", "m/s", {0, 3, 6, 8, 10, 12, 15, 20}, [](Setup& s, double v) { s.how.gusts = v; }},
-    // the first level is the rtk gps with its own up and down number
-    {"gps", "m", {0.0093, 0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 2.12}, [](Setup& s, double v) { if (v > 0.01) s.gps(v); }},
-    {"lidar_noise", "m", {0.03, 0.045, 0.06, 0.1, 0.15, 0.2, 0.3, 0.5, 1}, [](Setup& s, double v) { s.how.noise.lidar = v; }},
-    // losing returns or range only matters with something to find, so these all have one unknown box on the path
-    {"lidar_drop", "share lost", {0, 0.9, 0.98, 0.99, 0.995, 1}, [](Setup& s, double v) { s.boxes(1); s.how.drop = v; }},
-    {"lidar_range", "m", {100, 10, 6, 5, 4, 3, 2, 1}, [](Setup& s, double v) { s.boxes(1); s.how.range = v; }},
-    {"boxes", "boxes", {0, 1, 2, 4, 8, 16, 32}, [](Setup& s, double v) { s.boxes(int(v)); }},
-    {"payload", "kg", {0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.83}, [](Setup& s, double v) { s.how.payload = v; }},
+    // nothing changed, the calm flights from results/eval.md. it's the starting point of every sweep, so the others skip it
+    {"normal", "", {0}, [](Setup&, double) {}},
+    {"breeze", "m/s", {8, 16, 20, 25, 30, 40, 50}, [](Setup& s, double v) { s.how.breeze = v; }},
+    {"gusts", "m/s", {3, 6, 8, 10, 12, 15, 20}, [](Setup& s, double v) { s.how.gusts = v; }},
+    // the last level is the everyday gps, the neo-m8n
+    {"gps", "m", {0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 2.12}, [](Setup& s, double v) { s.gps(v); }},
+    {"lidar_noise", "m", {0.045, 0.06, 0.1, 0.15, 0.2, 0.3, 1}, [](Setup& s, double v) { s.how.noise.lidar = v; }},
+    // losing returns or range only matters with something to find, so these all have one unknown box on the path,
+    // and boxes at 1 is their starting point
+    {"lidar_drop", "share lost", {0.9, 0.98, 0.99, 1}, [](Setup& s, double v) { s.boxes(1); s.how.drop = v; }},
+    {"lidar_range", "m", {6, 5, 4, 3, 2, 1}, [](Setup& s, double v) { s.boxes(1); s.how.range = v; }},
+    {"boxes", "boxes", {1, 2, 4, 8, 16, 32}, [](Setup& s, double v) { s.boxes(int(v)); }},
+    {"payload", "kg", {0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.83}, [](Setup& s, double v) { s.how.payload = v; }},
     // a different rotor on each seed, so all four get their turn
-    {"weak_rotor", "share of thrust lost", {0, 0.2, 0.3, 0.35, 0.4, 0.45, 0.5}, [](Setup& s, double v) { s.how.weak = v; s.how.weak_rotor = s.seed % 4; }},
+    {"weak_rotor", "share of thrust lost", {0.2, 0.3, 0.35, 0.4, 0.45, 0.5}, [](Setup& s, double v) { s.how.weak = v; s.how.weak_rotor = s.seed % 4; }},
     // the combinations. wind here is the eval's mix scaled up, 1.5 m/s of gusts for every 4 m/s of breeze, first on its
     // own and then with something else that the drone gets through fine in calm air
     {"wind", "m/s", kWind, [](Setup& s, double v) { s.wind(v); }},
     {"wind_box", "m/s", kWind, [](Setup& s, double v) { s.wind(v); s.boxes(1); }},
     {"wind_gps", "m/s", kWind, [](Setup& s, double v) { s.wind(v); s.gps(0.2); }},
     {"wind_payload", "m/s", kWind, [](Setup& s, double v) { s.wind(v); s.how.payload = 0.3; }},
-    {"wind_all", "m/s", kWind, [](Setup& s, double v) { s.wind(v); s.boxes(1); s.gps(0.1); s.how.payload = 0.2; s.how.drop = 0.9; }},
+    {"wind_all", "m/s", {0, 4, 8, 12, 16, 20}, [](Setup& s, double v) { s.wind(v); s.boxes(1); s.gps(0.1); s.how.payload = 0.2; s.how.drop = 0.9; }},
 };
 
 // 95% wilson interval for k out of n, stays sensible at 0 and 100%
@@ -200,7 +203,7 @@ int main(int argc, char** argv) {
   std::fprintf(sum, "sweep,level,unit,flights,success,low95,high95,impossible");
   for (int c = 1; c < CAUSES; c++) std::fprintf(sum, ",%s", kCause[c]);
   std::fprintf(sum, ",failed_coasting,flights_with_false_cells,median_track_rms_m,median_replans\n");
-  std::fprintf(all, "sweep,level,seed,result,possible,hit,seconds,end_error_m,end_est_m,end_track_m,est_rms_m,track_rms_m,max_tilt_deg,replans,false_cells,coast_s\n");
+  std::fprintf(all, "sweep,level,seed,result,possible,hit,seconds,end_error_m,end_est_m,end_track_m,est_rms_m,track_rms_m,max_tilt_deg,replans,false_cells,coast_s,gave_up_at_m\n");
 
   for (const Sweep& w : kSweeps) {
     // only the ones asked for, or all of them
@@ -232,9 +235,10 @@ int main(int argc, char** argv) {
         if (n[c] <= 5) some[c] += " " + std::to_string(i);
         track.push_back(f[i].track_rms), replans.push_back(f[i].replans);
         static const char* kHit[] = {"none", "ground", "building", "unknown_box"};
-        std::fprintf(all, "%s,%g,%d,%s,%d,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f,%d,%d,%.2f\n", w.name, level, i, kCause[c], can[i],
+        std::fprintf(all, "%s,%g,%d,%s,%d,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f,%d,%d,%.2f,%s\n", w.name, level, i, kCause[c], can[i],
                      kHit[int(f[i].hit)], f[i].seconds, f[i].end_error, f[i].end_est, f[i].end_track, f[i].est_rms,
-                     f[i].track_rms, f[i].max_tilt, f[i].replans, f[i].false_cells, f[i].coast_s);
+                     f[i].track_rms, f[i].max_tilt, f[i].replans, f[i].false_cells, f[i].coast_s,
+                     f[i].stuck ? std::to_string(f[i].stuck_dist).c_str() : "");
       }
       double lo, hi;
       wilson(n[OK], seeds, lo, hi);
