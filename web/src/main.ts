@@ -23,6 +23,7 @@ import {
   buildTarget,
   buildUnknown,
   buildWorld,
+  setPath,
   spinProps,
 } from './scene';
 
@@ -88,7 +89,7 @@ document.body.appendChild(renderer.domElement);
 
 // the world, the drone, the target marker and the map view arrow
 const scene = new THREE.Scene();
-const worldMeshes = buildWorld(scene, renderer, boxes, phone);
+const { pickable: worldMeshes, leafy } = buildWorld(scene, renderer, boxes, phone);
 const drone = buildDrone(sim);
 const pathLine = buildPath();
 const target = buildTarget();
@@ -126,7 +127,15 @@ function fitCameras() {
 }
 // ambient occlusion on bigger screens: corners, the base of every building and the ground under the drone get the soft
 // darkening real light gives them, which is most of what makes a scene read as solid. phones skip it to keep their frame rate
-const composer = phone ? null : new EffectComposer(renderer);
+// the scene is drawn with a few samples per pixel, otherwise every edge on a building comes out as stairs. how many depends
+// on the quality level, set further down. all those samples take memory, so a very big window starts one level lower
+const pixels = () => window.innerWidth * window.innerHeight * renderer.getPixelRatio() ** 2;
+const composer = phone
+  ? null
+  : new EffectComposer(
+      renderer,
+      new THREE.WebGLRenderTarget(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType }),
+    );
 const occlusion = phone ? null : new GTAOPass(scene, chase, window.innerWidth, window.innerHeight);
 if (composer && occlusion) {
   // how far around a point it looks for things blocking light, in meters, and how dark the darkest corner gets
@@ -134,9 +143,59 @@ if (composer && occlusion) {
   occlusion.blendIntensity = 1;
   composer.addPass(new RenderPass(scene, chase));
   composer.addPass(occlusion);
+  // leaves and see through things are left out of the darkening, it would treat them as solid and draw dark squares round them
+  const skip = [...leafy, ghost, target, pathLine, oldPath];
+  const darken = occlusion.render.bind(occlusion);
+  occlusion.render = (...args) => {
+    const shown = skip.filter((o) => o.visible);
+    shown.forEach((o) => (o.visible = false));
+    darken(...args);
+    shown.forEach((o) => (o.visible = true));
+  };
   // the tone mapping and the screen color curve, done once at the end
   composer.addPass(new OutputPass());
 }
+// three quality levels, 0 is everything on. a slower gpu steps down on its own: smoother edges, the corner shading and how
+// often the shadows get redrawn are what costs the most, and the least missed at a glance
+const LEVELS = [
+  { samples: 4, shading: 1, shadowEvery: 1 },
+  { samples: 2, shading: 0.5, shadowEvery: 2 },
+  { samples: 2, shading: 0, shadowEvery: 3 },
+];
+const BIG_WINDOW = 4.5e6;
+let level = pixels() > BIG_WINDOW ? 1 : 0;
+function setLevel(next: number) {
+  level = next;
+  if (!composer || !occlusion) return;
+  const { samples, shading } = LEVELS[level];
+  // dropping the old targets makes three.js build them again with the new sample count
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+    t.samples = samples;
+    t.dispose();
+  }
+  occlusion.enabled = shading > 0;
+  const w = window.innerWidth * renderer.getPixelRatio(), h = window.innerHeight * renderer.getPixelRatio();
+  if (shading > 0) occlusion.setSize(Math.round(w * shading), Math.round(h * shading));
+}
+
+setLevel(level);
+
+// steps down a level after two slow half seconds in a row (under 40 fps), so one hiccup doesn't count, and neither do the
+// first 3 seconds while everything is still being set up
+let slow = 0;
+const settled = performance.now() + 3000;
+function watchSpeed(fps: number) {
+  if (!composer || performance.now() < settled || document.hidden || level === LEVELS.length - 1) return;
+  slow = fps < 40 ? slow + 1 : 0;
+  if (slow < 2) return;
+  slow = 0;
+  setLevel(level + 1);
+}
+
+// the shadows only change because the drone moves, so a slower gpu can skip redrawing them on some frames
+renderer.shadowMap.autoUpdate = false;
+let drawn = 0;
+
 // the passes draw through whichever camera is showing
 function useCamera(view: THREE.Camera) {
   if (!composer || !occlusion) return;
@@ -148,6 +207,8 @@ fitCameras();
 window.addEventListener('resize', () => {
   fitCameras();
   composer?.setSize(window.innerWidth, window.innerHeight);
+  // that also put the shading pass back to full size
+  setLevel(pixels() > BIG_WINDOW ? Math.max(level, 1) : level);
 });
 
 // camera switch, from the button or the c key
@@ -184,11 +245,15 @@ let landing = false;
 // the goal it's flying to right now, so a tap it can't reach can put it back on course
 let goal = GOALS[0];
 
+// the points of the path on screen, kept so a replan can leave the old one behind faded
+let shownPath = new Float32Array();
+
 // draws the path the wasm side is flying and remembers where it ends
 function drawPath() {
   const n = sim._path_len();
   const pts = new Float64Array(sim.HEAPF64.buffer, sim._path_ptr(), 3 * n);
-  pathLine.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+  shownPath = new Float32Array(pts);
+  setPath(pathLine, shownPath);
   pathEnd = [pts[3 * n - 3], pts[3 * n - 2], pts[3 * n - 1]];
 }
 
@@ -271,9 +336,7 @@ function updateMission() {
   // the lidar made it replan: keep the old path faded for 2 s and draw the new one
   if (sim._replan_count() !== replans) {
     replans = sim._replan_count();
-    oldPath.geometry.dispose();
-    oldPath.geometry = pathLine.geometry.clone();
-    oldPath.visible = true;
+    setPath(oldPath, shownPath);
     oldPathUntil = sim._sim_tick() + 2000;
     drawPath();
     // a failed replan leaves a hold, one point where the drone is. a mission that doesn't loop holds there and says so,
@@ -585,6 +648,7 @@ function frame(t: number) {
   spinProps(drone, rotors, frameS);
   placeHits();
   placeCameras(frameS);
+  renderer.shadowMap.needsUpdate = drawn++ % LEVELS[level].shadowEvery === 0;
   // through the occlusion pass on a big screen, straight to the screen on a phone
   if (composer) {
     useCamera(camera);
@@ -601,6 +665,7 @@ function frame(t: number) {
       `${(physicsMs / frames).toFixed(2)} ms physics/frame · ${speed.toFixed(1)} m/s · alt ${now[2].toFixed(1)} m · ` +
       `${replans} replan${replans === 1 ? '' : 's'}`;
     setReadout({ windX: windBuf[0], windY: windBuf[1], windZ: windBuf[2] });
+    watchSpeed(frames / seconds);
     frames = 0;
     stepsDone = 0;
     physicsMs = 0;

@@ -32,6 +32,33 @@ function grain(ctx: CanvasRenderingContext2D, w: number, h: number, amount: numb
   ctx.putImageData(img, 0, 0);
 }
 
+// drops soft round stains at random spots, each a random size up to big, so a flat fill gets slow uneven changes
+function blotches(
+  ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
+  count: number, big: number, colors: string[], alpha: number, seed: number,
+) {
+  const r = rng(seed);
+  for (let i = 0; i < count; i++) {
+    const cx = x + r() * w, cy = y + r() * h, rad = big * (0.3 + r());
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    const color = colors[Math.floor(r() * colors.length)];
+    g.addColorStop(0, `rgba(${color}, ${alpha * r()})`);
+    g.addColorStop(1, `rgba(${color}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - rad, cy - rad, 2 * rad, 2 * rad);
+  }
+}
+
+// a gray tile of fine speckle, multiplied over the ground up close so it stays crisp when the drone flies low.
+// middle gray means no change
+export function detail() {
+  const [c, ctx] = canvas(512, 512);
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 512, 512);
+  grain(ctx, 512, 512, 84, 17);
+  return toTexture(c, false);
+}
+
 // turns a painted canvas into a texture, color ones get marked srgb so the lighting math gets real colors
 function toTexture(c: HTMLCanvasElement, color: boolean) {
   const t = new THREE.CanvasTexture(c);
@@ -57,15 +84,22 @@ export function cityGround(boxes: Float64Array) {
   const Y = (y: number) => (CITY_M / 2 - y) * s;
   const rect = (x0: number, y0: number, x1: number, y1: number) => ctx.fillRect(X(x0), Y(y1), (x1 - x0) * s, (y1 - y0) * s);
 
-  // grass round the outside, asphalt over the whole city out to the far side of the outer streets
-  ctx.fillStyle = '#6f7d4f';
-  ctx.fillRect(0, 0, PX, PX);
-  ctx.fillStyle = '#3d3f42';
+  // asphalt over the whole city out to the far side of the outer streets. the rest stays see through, the grass is under it
+  ctx.fillStyle = '#45433f';
   rect(-32, -32, 32, 32);
+  // worn patches and darker repairs in the asphalt, big and soft, so the streets aren't one flat gray
+  blotches(ctx, X(-32), Y(32), 64 * s, 64 * s, 260, 1.6 * s, ['30, 29, 27', '96, 92, 84'], 0.13, 21);
+  // two darker bands along every street where the wheels run
+  ctx.fillStyle = 'rgba(24, 23, 22, 0.16)';
+  for (const c0 of [-30, -18, -6, 6, 18, 30])
+    for (const lane of [-1.45, -0.6, 0.6, 1.45]) {
+      rect(-32, c0 + lane - 0.17, 32, c0 + lane + 0.17);
+      rect(c0 + lane - 0.17, -32, c0 + lane + 0.17, 32);
+    }
 
   // street center lines, dashed, skipping the crossings
   const streets = [-30, -18, -6, 6, 18, 30];
-  ctx.fillStyle = '#d9c46a';
+  ctx.fillStyle = '#cfae4c';
   for (const c0 of streets)
     for (let a = -32; a < 32; a += 3) {
       if (streets.some((c1) => Math.abs(a + 0.75 - c1) < 2.6)) continue;
@@ -122,7 +156,9 @@ export function cityGround(boxes: Float64Array) {
       }
     }
 
-  grain(ctx, PX, PX, 22, 7);
+  // light stains over sidewalks and paving too, then a fine grain. the close up grain comes from detail() in the shader
+  blotches(ctx, X(-32), Y(32), 64 * s, 64 * s, 160, 1.1 * s, ['58, 52, 42'], 0.07, 5);
+  grain(ctx, PX, PX, 9, 7);
   return toTexture(c, true);
 }
 
@@ -144,18 +180,28 @@ function homePad(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: numbe
 // plain grass for the land outside the city, tiled
 export function grass() {
   const [c, ctx] = canvas(256, 256);
-  ctx.fillStyle = '#6f7d4f';
+  ctx.fillStyle = '#66733f';
   ctx.fillRect(0, 0, 256, 256);
-  grain(ctx, 256, 256, 30, 3);
+  // thousands of tiny strokes in a few greens, so up close it reads as blades and not as paint
+  const r = rng(3);
+  for (let i = 0; i < 9000; i++) {
+    ctx.strokeStyle = ['rgba(120, 132, 70, 0.35)', 'rgba(62, 78, 34, 0.4)', 'rgba(150, 146, 92, 0.22)'][Math.floor(r() * 3)];
+    const x = r() * 256, y = r() * 256;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 4);
+    ctx.stroke();
+  }
   return toTexture(c, true);
 }
 
 // gravel roof, tiled every 4 m
 export function roof() {
   const [c, ctx] = canvas(256, 256);
-  ctx.fillStyle = '#6c6a66';
+  ctx.fillStyle = '#7a756c';
   ctx.fillRect(0, 0, 256, 256);
-  grain(ctx, 256, 256, 40, 11);
+  blotches(ctx, 0, 0, 256, 256, 14, 60, ['50, 47, 42'], 0.22, 9);
+  grain(ctx, 256, 256, 34, 11);
   return toTexture(c, true);
 }
 
@@ -163,6 +209,7 @@ export function roof() {
 type Style = {
   wall: string;
   glass: string;
+  frame: string;
   // window size and spot inside one 3 m wide, 3 m tall bay, in meters
   win: [number, number, number, number];
   brick?: boolean;
@@ -173,26 +220,31 @@ type Style = {
 
 export const STYLES: Style[] = [
   // glass office tower: thin mullions, nearly all glass
-  { wall: '#3b4148', glass: '#41566b', win: [0.12, 0.25, 2.88, 2.95], glassRough: 0.08, glassMetal: 0.7 },
+  { wall: '#33383d', glass: '#5d7486', frame: '#23272b', win: [0.12, 0.25, 2.88, 2.95], glassRough: 0.08, glassMetal: 0.7 },
   // concrete block with punched windows
-  { wall: '#a99f8e', glass: '#2f3a45', win: [0.75, 0.9, 2.25, 2.55], glassRough: 0.12, glassMetal: 0.4 },
+  { wall: '#b3a48c', glass: '#46525c', frame: '#4a4742', win: [0.75, 0.9, 2.25, 2.55], glassRough: 0.12, glassMetal: 0.55 },
   // brick walk up with tall windows
-  { wall: '#8d5340', glass: '#2b333b', win: [0.9, 0.8, 2.1, 2.6], glassRough: 0.12, glassMetal: 0.4, brick: true },
+  { wall: '#94523b', glass: '#3f4a53', frame: '#d9d2c2', win: [0.9, 0.8, 2.1, 2.6], glassRough: 0.12, glassMetal: 0.55, brick: true },
 ];
 
 // a facade picture covering 2 bays across and 2 floors up (6 m x 6 m), plus a second picture holding roughness in
-// green and metalness in blue the way three.js reads them. a few windows get blinds so the repeat is harder to spot
+// green and metalness in blue the way three.js reads them, and a third with heights so the light catches window edges.
+// the blinds and the rooms behind the glass are drawn by the wall's shader, a different one for every window
 export function facade(st: Style, seed: number) {
   const PX = 512, s = PX / 6;
   const [c, ctx] = canvas(PX, PX);
   const [m, mtx] = canvas(PX, PX);
-  const r = rng(seed);
+  const [b, btx] = canvas(PX, PX);
 
   // the wall, and walls are rough and not metal
   ctx.fillStyle = st.wall;
   ctx.fillRect(0, 0, PX, PX);
   mtx.fillStyle = 'rgb(0, 230, 0)';
   mtx.fillRect(0, 0, PX, PX);
+  btx.fillStyle = '#909090';
+  btx.fillRect(0, 0, PX, PX);
+  // rain streaks and dirt, faint, running down the wall
+  blotches(ctx, 0, 0, PX, PX, 40, 1.2 * s, ['40, 34, 26', '255, 246, 226'], 0.1, seed);
 
   // brick courses: a darker mortar line every 7.5 cm with offset joints
   if (st.brick) {
@@ -200,6 +252,8 @@ export function facade(st: Style, seed: number) {
     for (let row = 0, y = 0; y < PX; row++, y += 0.075 * s) {
       ctx.fillRect(0, y, PX, 1.2);
       for (let x = (row % 2) * 0.11 * s; x < PX; x += 0.22 * s) ctx.fillRect(x, y, 1.2, 0.075 * s);
+      btx.fillStyle = '#787878';
+      btx.fillRect(0, y, PX, 1.2);
     }
   }
 
@@ -209,32 +263,69 @@ export function facade(st: Style, seed: number) {
       const x0 = bx * 3 * s, top = (1 - fy) * 3 * s;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
       ctx.fillRect(0, top + 3 * s - 0.12 * s, PX, 0.12 * s);
+      btx.fillStyle = '#c0c0c0';
+      btx.fillRect(0, top + 3 * s - 0.12 * s, PX, 0.12 * s);
 
-      // the window: glass with a lighter frame round it, some with half drawn blinds
+      // the frame, standing a little out from the wall, with a sill under it that leaves a stain
       const [wx0, wy0, wx1, wy1] = st.win;
       const px = x0 + wx0 * s, py = top + (3 - wy1) * s, pw = (wx1 - wx0) * s, ph = (wy1 - wy0) * s;
-      ctx.fillStyle = 'rgba(230, 230, 225, 0.8)';
-      ctx.fillRect(px - 3, py - 3, pw + 6, ph + 6);
+      ctx.fillStyle = st.frame;
+      ctx.fillRect(px - 4, py - 4, pw + 8, ph + 8);
+      btx.fillStyle = '#b8b8b8';
+      btx.fillRect(px - 4, py - 4, pw + 8, ph + 8);
+      const stain = ctx.createLinearGradient(0, py + ph + 4, 0, py + ph + 4 + 0.5 * s);
+      stain.addColorStop(0, 'rgba(30, 26, 20, 0.3)');
+      stain.addColorStop(1, 'rgba(30, 26, 20, 0)');
+      ctx.fillStyle = stain;
+      ctx.fillRect(px, py + ph + 4, pw, 0.5 * s);
+
+      // the glass, set back into the wall, smooth and a bit metal so it picks up the sky
       ctx.fillStyle = st.glass;
       ctx.fillRect(px, py, pw, ph);
-      // a soft sky glint toward the top of each pane
-      const g = ctx.createLinearGradient(0, py, 0, py + ph);
-      g.addColorStop(0, 'rgba(200, 220, 240, 0.25)');
-      g.addColorStop(1, 'rgba(200, 220, 240, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(px, py, pw, ph);
-      if (r() < 0.3) {
-        ctx.fillStyle = 'rgba(210, 200, 180, 0.85)';
-        ctx.fillRect(px, py, pw, ph * (0.3 + 0.5 * r()));
-      }
-      // a mullion down the middle of the glass
-      ctx.fillStyle = 'rgba(230, 230, 225, 0.8)';
-      ctx.fillRect(px + pw / 2 - 2, py, 4, ph);
-      // the glass is smooth and a bit metal so it picks up the sky
+      btx.fillStyle = '#303030';
+      btx.fillRect(px, py, pw, ph);
       mtx.fillStyle = `rgb(0, ${Math.round(st.glassRough * 255)}, ${Math.round(st.glassMetal * 255)})`;
       mtx.fillRect(px, py, pw, ph);
+
+      // a mullion down the middle of the glass, painted like the frame and not shiny
+      ctx.fillStyle = st.frame;
+      ctx.fillRect(px + pw / 2 - 2.5, py, 5, ph);
+      btx.fillStyle = '#b8b8b8';
+      btx.fillRect(px + pw / 2 - 2.5, py, 5, ph);
+      mtx.fillStyle = 'rgb(0, 130, 0)';
+      mtx.fillRect(px + pw / 2 - 2.5, py, 5, ph);
     }
 
   grain(ctx, PX, PX, 14, seed);
-  return { map: toTexture(c, true), rm: toTexture(m, false) };
+  return { map: toTexture(c, true), rm: toTexture(m, false), bump: toTexture(b, false) };
+}
+
+// a clump of leaves on a see through background, the picture on every leaf card of a tree
+export function leaves() {
+  const [c, ctx] = canvas(256, 256);
+  const r = rng(29);
+  for (let i = 0; i < 420; i++) {
+    // more leaves toward the middle, so the clump has a ragged edge
+    const a = r() * Math.PI * 2, d = 112 * Math.sqrt(r()) * (0.75 + 0.25 * r());
+    ctx.save();
+    ctx.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    ctx.rotate(r() * Math.PI);
+    const g = 0.65 + 0.35 * r();
+    ctx.fillStyle = `rgb(${Math.round((96 + 40 * r()) * g)}, ${Math.round(128 * g)}, ${Math.round(58 * g)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  return toTexture(c, true);
+}
+
+// a white round dot, so points draw as circles instead of squares
+export function dot() {
+  const [c, ctx] = canvas(32, 32);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(16, 16, 14, 0, Math.PI * 2);
+  ctx.fill();
+  return toTexture(c, false);
 }

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import type { Drone } from './wasm/drone';
-import { CITY_M, STYLES, cityGround, facade, grass, roof } from './textures';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { addGroundDetail, addRooms, buildScenery } from './scenery';
+import { CITY_M, STYLES, cityGround, dot, facade, grass, roof } from './textures';
 
-// where the sun sits: a little west of south and 50 deg up, so buildings throw shadows you can read without the
-// streets going black
-const SUN = new THREE.Vector3(-0.35, -0.55, 0.76).normalize();
+// where the sun sits: south west and about 36 deg up, a late afternoon, so shadows run long and the light is warm
+const SUN = new THREE.Vector3(-0.62, -0.52, 0.59).normalize();
 
 // the sky: three's physical sky shader, which works in y up, so its view direction gets turned to our z up world
 function buildSky() {
@@ -28,7 +31,7 @@ function buildSky() {
 }
 
 // sky, sun, ground and the buildings. boxes holds 6 numbers per building: low x y z, high x y z.
-// hands back the ground and buildings so a tap can find what it landed on
+// hands back the ground and buildings so a tap can find what it landed on, and the leafy things the shading pass skips
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, boxes: Float64Array, phone: boolean) {
   const pickable: THREE.Mesh[] = [];
 
@@ -40,21 +43,21 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, bo
   skyScene.add(sky);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(skyScene, 0.02).texture;
-  scene.environmentIntensity = 0.45;
+  scene.environmentIntensity = 0.5;
   pmrem.dispose();
   sky.scale.setScalar(400);
   scene.add(sky);
-  // haze the color of the sky near the horizon, so far ground melts into it
-  scene.fog = new THREE.FogExp2(0xc9d4de, 0.009);
+  // a warm haze over the distance, about the color of the sky just over the horizon
+  scene.fog = new THREE.FogExp2(0xe6e0d4, 0.0042);
 
   // the sun, casting soft shadows over the whole city from one shadow map
-  const sun = new THREE.DirectionalLight(0xfff1dc, 4);
+  const sun = new THREE.DirectionalLight(0xffdcae, 5);
   sun.position.copy(SUN).multiplyScalar(100);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(phone ? 2048 : 4096);
   const cam = sun.shadow.camera;
-  cam.left = cam.bottom = -42;
-  cam.right = cam.top = 42;
+  cam.left = cam.bottom = -48;
+  cam.right = cam.top = 48;
   cam.near = 20;
   cam.far = 200;
   // a few texels of blur on the shadow edges, and a nudge that stops surfaces shadowing themselves in stripes
@@ -63,18 +66,19 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, bo
   scene.add(sun, sun.target);
 
   // the painted city floor in the middle, sitting on grass that runs out to the haze
-  const city = new THREE.Mesh(
-    new THREE.PlaneGeometry(CITY_M, CITY_M),
-    new THREE.MeshStandardMaterial({ map: cityGround(boxes), roughness: 0.92 }),
-  );
+  const cityMat = new THREE.MeshStandardMaterial({ map: cityGround(boxes), roughness: 0.92, alphaTest: 0.5 });
+  addGroundDetail(cityMat, 3, false);
+  const city = new THREE.Mesh(new THREE.PlaneGeometry(CITY_M, CITY_M), cityMat);
   city.receiveShadow = true;
   const grassTex = grass();
   grassTex.repeat.set(225, 225);
-  // pushed back in depth so it never flickers through the city floor where the two overlap
-  const outer = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }),
-  );
+  // pushed back in depth so it never flickers through the city floor where the two overlap. its far edge fades out to the
+  // sky behind it, so there's no hard line at the horizon
+  const grassMat = new THREE.MeshStandardMaterial({
+    map: grassTex, roughness: 1, transparent: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+  });
+  addGroundDetail(grassMat, 7, true);
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), grassMat);
   outer.receiveShadow = true;
   scene.add(outer, city);
   pickable.push(city, outer);
@@ -83,8 +87,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, bo
   const roofTex = roof();
   const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.95 });
   const looks = STYLES.map((st, k) => {
-    const { map, rm } = facade(st, 100 + k);
-    const wall = new THREE.MeshStandardMaterial({ map, roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1 });
+    const { map, rm, bump } = facade(st, 100 + k);
+    const wall = new THREE.MeshStandardMaterial({ map, roughnessMap: rm, metalnessMap: rm, bumpMap: bump, bumpScale: 2, roughness: 1, metalness: 1 });
+    addRooms(wall, st.win);
     return [wall, wall, wall, wall, roofMat, roofMat];
   });
 
@@ -103,7 +108,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, bo
     scene.add(box);
     pickable.push(box);
   }
-  return pickable;
+  return { pickable, leafy: buildScenery(scene, boxes, phone) };
 }
 
 // rewrites a box's texture spots in meters from its own corner. walls use 6 m per picture (2 bays, 2 floors), lined up
@@ -222,7 +227,7 @@ export function buildDrone(sim: Drone) {
     const blur = new THREE.MeshBasicMaterial({
       color: front ? 0xff8a2a : 0x9aa3ad, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
     });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), blur);
+    const disc = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.1, 40), blur);
     disc.position.set(x, y, z + 0.013);
     drone.add(disc);
     blurs.push(blur);
@@ -246,25 +251,35 @@ export function spinProps(drone: THREE.Group, rotors: ArrayLike<number>, frameS:
   }
 }
 
-// the planned path as a line, its points get swapped in each time the drone plans
-export function buildPath() {
-  const line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x2a9d8f }));
-  line.frustumCulled = false;
-  return line;
-}
-
-// the path it just gave up after a replan, faded, so you can see what changed
-export function buildOldPath() {
-  const mat = new THREE.LineBasicMaterial({ color: 0x2a9d8f, transparent: true, opacity: 0.3, depthWrite: false });
-  const line = new THREE.Line(new THREE.BufferGeometry(), mat);
+// a path drawn as a line a few pixels wide, with a dark edge so it shows against sky and asphalt alike. plain lines are
+// always one pixel wide in webgl, these are thin strips that turn to face the camera
+function fatLine(width: number, opacity: number) {
+  const line = new Line2(new LineGeometry(), new LineMaterial({ color: COLORS.path, linewidth: width, transparent: true, opacity, depthWrite: false }));
   line.frustumCulled = false;
   line.visible = false;
   return line;
 }
 
+// the planned path, its points get swapped in each time the drone plans
+export const buildPath = () => fatLine(4, 0.9);
+
+// the path it just gave up after a replan, thin and faded, so you can see what changed
+export const buildOldPath = () => fatLine(2.5, 0.3);
+
+// puts new points (x y z, x y z, ...) in a path line. one point is a hold, so there's nothing to draw
+export function setPath(line: Line2, points: Float32Array) {
+  line.geometry.dispose();
+  line.geometry = new LineGeometry();
+  line.visible = points.length >= 6;
+  if (line.visible) line.geometry.setPositions(points);
+}
+
 // small marker where the drone is being sent
 export function buildTarget() {
-  return new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshBasicMaterial({ color: 0x2a9d8f }));
+  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), new THREE.MeshBasicMaterial({ color: COLORS.path }));
+  // a see through shell round it, so it can be spotted from across the city
+  mark.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 16), new THREE.MeshBasicMaterial({ color: COLORS.path, transparent: true, opacity: 0.16, depthWrite: false })));
+  return mark;
 }
 
 // a 2 m arrow pointing where the drone faces, only shown in the map view where the drone itself is a few pixels
@@ -307,7 +322,7 @@ export function buildHits(max: number) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * max), 3));
   geo.setDrawRange(0, 0);
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: COLORS.hits, size: 3, sizeAttenuation: false }));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: COLORS.hits, size: 5, sizeAttenuation: false, map: dot(), alphaTest: 0.5 }));
   pts.frustumCulled = false;
   return pts;
 }

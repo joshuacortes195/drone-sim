@@ -499,7 +499,13 @@ This part isn't robotics. I wanted the demo to look like a real city, since the 
 - Tone mapping: the scene is lit in real light units and then squeezed into screen colors the way a camera does it, so the bright sky and the dark shade both keep detail.
 - The props: at hover they turn about 660 rad/s, around 105 turns a second. A 60 Hz screen only samples that every 1/60 s, so they'd look frozen or spin backwards, the wagon wheel effect. That's aliasing, what happens any time you sample a signal too slowly. So the blades turn at 4% of the real speed and a blur disc fades in as the motor speeds up, which is close to what a camera sees.
 
-Where it lives: `web/src/scene.ts` and `web/src/textures.ts`.
+- Rooms behind the windows (interior mapping): there's no geometry behind the glass. For each pixel of a window the shader follows your line of sight into a made up box the size of the room and works out whether it lands on a side wall, the floor, the ceiling or the back. That's three divisions and picking the smallest, and the rooms shift correctly as the drone flies past.
+- Trees: each crown is up to 60 flat cards with a picture of leaves on them. Every card is lit as if it were part of a round ball, which is what makes it read as one soft tree. All the trees of a shape are one draw call (instancing).
+- Smooth edges: the page draws through a chain of effects, and that chain was drawing one sample per pixel, so every building edge came out as stairs. It now takes 4 samples per pixel (MSAA), or 2 on a slower GPU.
+- Quality levels: I measured what each effect cost on my Mac by switching them off one at a time. The corner shading, the shadow map and the extra samples were the big ones, so those are what `LEVELS` in `main.ts` turns down when the frame rate stays under 40.
+- Honest scenery: nothing decorative may stand where the drone can fly, or it would look like it flies through things. Inside the city it all stays under 0.4 m, and trees and towers stand past the flying area.
+
+Where it lives: `web/src/scene.ts`, `web/src/scenery.ts` and `web/src/textures.ts`.
 
 ## Evaluating the whole thing
 

@@ -113,3 +113,14 @@ The page decides it's on a phone from the window's short side when it loads, so 
 
 - Phone viewport (iPhone 14 emulation, not a real phone): the panel starts folded, go home climbed, flew back and said "landed on the home pad" at 0.1 m, a tapped goal took off from the pad and held, no console errors on a fresh load
 - Bug found and fixed: with the bottom sheet open on a phone, the error plot sat on top of it and hid the gusts slider and the everyday gps toggle, so you couldn't tap them. The open sheet now sits above the plot (`z-index` in `web/index.html`). After the fix the gps toggle switches from a tap and the folded layout is unchanged
+
+## New scenery, before and after (my Mac)
+
+Measured 2026-12-23 on the Intel Mac (Core i5-8259U, Iris Plus 655), Chrome in a 1280 x 720 window at pixel ratio 1, dev server, chase view on the waypoint route, frame rate from the page's readout about 8 s after loading. The old build (3306f71) and the new one took turns, two rounds each.
+
+| build | round 1 | round 2 |
+|---|---|---|
+| before | 13 fps | 14 fps |
+| after, on its lowest quality level or on the way there | 25 fps | 25 fps |
+
+The Mac was running slow in that sitting. Earlier the same night the old build read 31 to 34 fps and the new one 52, so only compare numbers from the same sitting. The new build is faster because the page now turns down the corner shading, the edge samples and how often the shadows redraw when it can't hold 40 fps. With everything on, the new scenery read 21 fps against the old build's 34. I haven't measured a real phone.
