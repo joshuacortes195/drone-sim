@@ -38,18 +38,18 @@ A perfect score mostly says the test was easy. So I flew the same trips again an
 
 | made worse | still fine | mostly fails |
 |---|---|---|
-| extra weight | 0.3 kg, 99.0% (96.4 to 99.7) | 0.6 kg, 24.0% (18.6 to 30.4) |
+| extra weight | 0.3 kg, 98.5% (95.7 to 99.5) | 0.6 kg, 24.0% (18.6 to 30.4) |
 | how far the lidar sees, one unknown box on the path | 6 m, 96.5% (93.0 to 98.3) | 3 m, 21.5% (16.4 to 27.7) |
-| GPS error | 0.1 m, 98.0% (95.0 to 99.2) | 2.12 m, an everyday GPS, 34.0% (27.8 to 40.8) |
+| GPS error | 0.1 m, 98.5% (95.7 to 99.5) | 2.12 m, an everyday GPS, 34.5% (28.3 to 41.3) |
 | thrust lost on one rotor | 35%, 98.5% (95.7 to 99.5) | 45%, 39.0% (32.5 to 45.9) |
-| steady wind | 20 m/s, 98.5% (95.7 to 99.5) | 40 m/s, 45.5% (38.7 to 52.4) |
+| steady wind | 20 m/s, 99.0% (96.4 to 99.7) | 40 m/s, 45.5% (38.7 to 52.4) |
 
 The brackets are 95% intervals. What I'd want to know if this were someone else's project:
 
 - The lidar it uses weighs 0.83 kg in real life, and I never added that to the drone. With it on board, none of the 200 flights make it. This airframe can't carry that sensor
 - The wind numbers are too good. The model only has drag on the rotors, none on the body, so a real drone would give up earlier
 - With everything else normal, 1 flight in 200 still hit its one unknown box. It was in a steep climb and the box was above the lidar's view
-- When it finds no way through while moving, it tries to stop on the spot, slides on, and never plans again. That's a bug I found with this test and haven't fixed
+- When it found no way through while moving, it tried to stop on the spot, slid on, and never planned again. I fixed that and flew all 16,800 again ([results/replan-fix.md](results/replan-fix.md)): 90 flights gained and 14 lost, nearly all the gain with noisy lidar or GPS. On 1000 brand new ordinary trips it lost one, so it's a trade and not a free win. The table is from after the fix, the chart is from before it, and no level moved by more than 5 points
 
 ### Bugs the tests found
 
