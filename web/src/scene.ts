@@ -186,6 +186,7 @@ export function buildDrone(sim: Drone) {
 
   const props: THREE.Group[] = [];
   const blurs: THREE.MeshBasicMaterial[] = [];
+  const leds: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {
     const x = sim._rotor_pos(i, 0), y = sim._rotor_pos(i, 1), z = sim._rotor_pos(i, 2);
     const front = x > 0;
@@ -207,6 +208,7 @@ export function buildDrone(sim: Drone) {
     );
     led.position.set(x, y, z - 0.02);
     drone.add(motor, led);
+    leds.push(led);
 
     // the prop: a hub and two blades with a little twist, which is what pushes the air down
     const prop = new THREE.Group();
@@ -237,8 +239,8 @@ export function buildDrone(sim: Drone) {
   drone.traverse((o) => {
     if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) o.castShadow = true;
   });
-  // kept on the drone so spinProps can find them each frame
-  drone.userData = { props, blurs };
+  // kept on the drone so spinProps can find them each frame, and the entrance can switch the lights on
+  drone.userData = { props, blurs, leds };
   return drone;
 }
 

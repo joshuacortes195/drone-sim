@@ -9,6 +9,7 @@ import createDrone from './wasm/drone.js';
 import { Panel, type Actions, type TapMode } from './Panel';
 import type { Mission } from './store';
 import { setReadout } from './store';
+import { startEntrance, wantsEntrance, type Entrance } from './entrance';
 import { buildPlot } from './plot';
 import './ui/motion.css';
 import './ui/kit.css';
@@ -137,14 +138,14 @@ const composer = phone
       new THREE.WebGLRenderTarget(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType }),
     );
 const occlusion = phone ? null : new GTAOPass(scene, chase, window.innerWidth, window.innerHeight);
+// leaves and see through things are left out of the darkening, it would treat them as solid and draw dark squares round them
+const skip: THREE.Object3D[] = [...leafy, ghost, target, pathLine, oldPath];
 if (composer && occlusion) {
   // how far around a point it looks for things blocking light, in meters, and how dark the darkest corner gets
   occlusion.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 1.5, scale: 1.1 });
   occlusion.blendIntensity = 1;
   composer.addPass(new RenderPass(scene, chase));
   composer.addPass(occlusion);
-  // leaves and see through things are left out of the darkening, it would treat them as solid and draw dark squares round them
-  const skip = [...leafy, ghost, target, pathLine, oldPath];
   const darken = occlusion.render.bind(occlusion);
   occlusion.render = (...args) => {
     const shown = skip.filter((o) => o.visible);
@@ -183,9 +184,9 @@ setLevel(level);
 // steps down a level after two slow half seconds in a row (under 40 fps), so one hiccup doesn't count, and neither do the
 // first 3 seconds while everything is still being set up
 let slow = 0;
-const settled = performance.now() + 3000;
+let settled = performance.now() + 3000;
 function watchSpeed(fps: number) {
-  if (!composer || performance.now() < settled || document.hidden || level === LEVELS.length - 1) return;
+  if (!composer || entrance || performance.now() < settled || document.hidden || level === LEVELS.length - 1) return;
   slow = fps < 40 ? slow + 1 : 0;
   if (slow < 2) return;
   slow = 0;
@@ -688,6 +689,25 @@ let stepsDone = 0;
 let physicsMs = 0;
 let windowStart = performance.now();
 
+// the entrance, on the first visit of a session. the flight takes its first 50 steps now and waits there, since the 50th is
+// the first lidar turn and the entrance draws that turn's real hits. the steps are the same ones either way
+let entrance: Entrance | null = null;
+(window as unknown as { droneReady: boolean }).droneReady = true;
+if (wantsEntrance()) {
+  try {
+    for (let i = 0; i < 50; i++) {
+      sim._advance(1);
+      afterStep();
+      updateMission();
+    }
+    entrance = startEntrance({ scene, camera: chase, drone, ghost, scan: new Float32Array(hitBuf.subarray(0, 3 * sim._hits_len())), skip });
+  } catch (e) {
+    // no entrance is fine, no page isn't
+    document.documentElement.classList.remove('entering', 'entrance');
+    console.warn('entrance skipped', e);
+  }
+}
+
 // real time that has passed but hasn't been simulated yet
 let backlog = 0;
 let last = performance.now();
@@ -697,7 +717,14 @@ let wasCrashed = false;
 // runs once per screen refresh: catch the physics up in fixed 1 ms steps, then draw in between the last two
 function frame(t: number) {
   const frameS = Math.min(MAX_FRAME_S, Math.max(0, t - last) / 1000);
-  backlog += frameS;
+  // the flight waits while the entrance has the drone on the pad
+  backlog += entrance ? entrance.tick(frameS) : frameS;
+  if (entrance?.done) {
+    entrance = null;
+    // the speed check starts fresh from here
+    settled = performance.now() + 1500;
+  }
+  if (occlusion) occlusion.enabled = LEVELS[level].shading > 0 && !entrance?.cheap;
   last = t;
 
   // as many whole steps as the backlog covers
@@ -730,10 +757,11 @@ function frame(t: number) {
   }
 
   placeDrone(backlog / DT);
-  spinProps(drone, rotors, frameS);
+  spinProps(drone, entrance ? entrance.rotors(rotors) : rotors, frameS);
   placeHits();
   placeCameras(frameS);
-  renderer.shadowMap.needsUpdate = drawn++ % LEVELS[level].shadowEvery === 0;
+  entrance?.place();
+  renderer.shadowMap.needsUpdate = drawn++ % (entrance?.cheap ? 6 : LEVELS[level].shadowEvery) === 0;
   // through the occlusion pass on a big screen, straight to the screen on a phone
   if (composer) {
     useCamera(camera);

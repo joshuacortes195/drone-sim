@@ -7,6 +7,21 @@
     <meta name="description" content="A simulated drone that plans its own way through a city and finds a new one when its lidar sees something it wasn't told about." />
     <!-- empty icon so the browser stops asking for a favicon.ico that isn't there -->
     <link rel="icon" href="data:," />
+    <script>
+      // the entrance plays once per browser session, never for a link with something in it, and never for anyone who asked
+      // for less motion. decided here, before the first paint, so the page doesn't flash up bright first
+      try {
+        var plain = !location.search && !location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (plain && !document.hidden && !sessionStorage.getItem('drone-entered')) {
+          document.documentElement.classList.add('entrance', 'entering');
+          // still loading after 4 s: show the page and forget the entrance
+          setTimeout(function () {
+            if (!window.droneReady) document.documentElement.classList.remove('entrance', 'entering');
+          }, 4000);
+        }
+        sessionStorage.setItem('drone-entered', '1');
+      } catch (e) {}
+    </script>
     <style>
       /* colors shared by every panel: ink for text, muted for notes, line for borders, teal for what's picked */
       :root {
@@ -100,13 +115,19 @@
       /* the measured success rate under the wind presets */
       .measured { margin: 4px 0 0; color: var(--muted); }
       .status { margin: 8px 0 0; color: var(--muted); }
-      /* red banner over the drone when it hits something, low enough to clear the name card */
+      /* red banner over the drone when it hits something, low enough to clear the name card, and over the plot and the open sheet on a phone */
       .crash {
-        position: fixed; top: 32%; left: 50%; transform: translateX(-50%); white-space: nowrap;
+        position: fixed; top: 32%; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 2;
         padding: 8px 14px; border-radius: 8px; background: #b3261e; color: #fff;
         font: 600 14px/1.4 ui-monospace, Menlo, monospace;
       }
       .crash button { margin-left: 10px; font: inherit; color: #b3261e; background: #fff; border: 0; border-radius: 6px; padding: 2px 12px; min-height: 44px; cursor: pointer; }
+      /* the entrance: dark page with just the name and the sentence on it, the rest fades in once there's daylight */
+      .entrance .bar > *, .entrance .controls, .entrance .panel, .entrance .intro .row { transition: opacity 0.4s, color 0.3s, background-color 0.3s; }
+      .entering body { background: #05070b; }
+      /* the readout waits for the end, the real numbers don't match a drone that's still drawn on the pad */
+      .entrance #hud, .entering .controls, .entering .panel, .entering .intro .row { opacity: 0; }
+      .entering .intro { color: #e8edf3; background: rgba(5, 7, 11, 0.55); border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
       /* touch screens have no keyboard, so no key hints, and a bit more room in the buttons */
       @media (pointer: coarse) {
         .controls button { padding: 6px 12px; }
