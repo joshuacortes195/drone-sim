@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
   std::fprintf(sum, "sweep,level,unit,flights,success,low95,high95,impossible");
   for (int c = 1; c < CAUSES; c++) std::fprintf(sum, ",%s", kCause[c]);
   std::fprintf(sum, ",failed_coasting,flights_with_false_cells,median_track_rms_m,median_replans\n");
-  std::fprintf(all, "sweep,level,seed,result,possible,hit,seconds,end_error_m,end_est_m,end_track_m,est_rms_m,track_rms_m,max_tilt_deg,replans,false_cells,coast_s,gave_up_at_m\n");
+  std::fprintf(all, "sweep,level,seed,result,possible,hit,seconds,end_error_m,end_est_m,end_track_m,est_rms_m,track_rms_m,max_tilt_deg,replans,false_cells,coast_s,gave_up_at_m,went_on\n");
 
   for (const Sweep& w : kSweeps) {
     // only the ones asked for, or all of them
@@ -235,10 +235,10 @@ int main(int argc, char** argv) {
         if (n[c] <= 5) some[c] += " " + std::to_string(i);
         track.push_back(f[i].track_rms), replans.push_back(f[i].replans);
         static const char* kHit[] = {"none", "ground", "building", "unknown_box"};
-        std::fprintf(all, "%s,%g,%d,%s,%d,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f,%d,%d,%.2f,%s\n", w.name, level, i, kCause[c], can[i],
+        std::fprintf(all, "%s,%g,%d,%s,%d,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f,%d,%d,%.2f,%s,%d\n", w.name, level, i, kCause[c], can[i],
                      kHit[int(f[i].hit)], f[i].seconds, f[i].end_error, f[i].end_est, f[i].end_track, f[i].est_rms,
                      f[i].track_rms, f[i].max_tilt, f[i].replans, f[i].false_cells, f[i].coast_s,
-                     f[i].stuck ? std::to_string(f[i].stuck_dist).c_str() : "");
+                     f[i].stuck ? std::to_string(f[i].stuck_dist).c_str() : "", f[i].recovered);
       }
       double lo, hi;
       wilson(n[OK], seeds, lo, hi);

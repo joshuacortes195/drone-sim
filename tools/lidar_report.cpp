@@ -97,15 +97,13 @@ static Flight fly(std::vector<Vec3> path, Vec3 goal, const std::vector<Box>& cit
       t0 = std::chrono::steady_clock::now();
       // the new path brakes from the speed it's going instead of stopping dead
       Vec3 v = e.v;
-      if (added && replan(path, g, grown, known, e.p, goal, &v)) {
+      bool retry = i % 1000 == 50;
+      if ((added || retry) && react(path, g, grown, city_boxes.size(), known, e.p, goal, v, retry)) {
         f.replan_ms.push_back(ms_since(t0));
         if (f.seen_at < 0) f.seen_at = box_dist(s.p, dropped);
         f.replans++;
-        if (path.empty()) {
-          // nowhere to go: hold where it is
-          f.stuck = true;
-          path = {e.p};
-        }
+        // nowhere to go: it brakes to a hold, and tries again every second
+        f.stuck = f.stuck || gave_up(path, g, goal);
         yaw = heading(e.q);
         start_i = i;
         v0 = v;

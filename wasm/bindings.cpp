@@ -86,7 +86,7 @@ static void publish_path() {
 }
 
 // one lidar turn: keeps the hits for the page, adds new obstacles to the map and replans when they cut the path.
-// the same rule as tools/lidar_report.cpp, both call replan() in core
+// the same rule as the tools, they all call react() in core
 static void lidar_turn() {
   std::vector<Vec3> hits = scan(L, sn, s, nav(), world);
   hit_count = int(std::min(hits.size(), size_t(16 * 180)));
@@ -99,11 +99,11 @@ static void lidar_turn() {
   const QuadState& n = nav();
   // replans start at the speed it's going, so the new path brakes from it instead of stopping dead
   Vec3 v = n.v;
+  // once it has given up it tries again every second
+  bool added = add_hits(grid, grown, hits, boxes, n.p), retry = tick % 1000 == 50;
   // no replans on the way down, the pad is under the planner's floor so every one would fail
-  if (add_hits(grid, grown, hits, boxes, n.p) && following && !landing &&
-      replan(path, grid, grown, known, n.p, goal, &v)) {
-    // no way through, or a path too long to draw: hold where it thinks it is.
-    // the hold is one point, so nothing can cut it and it won't replan again on its own
+  if ((added || retry) && following && !landing && react(path, grid, grown, boxes.size(), known, n.p, goal, v, retry)) {
+    // a path too long to draw gets dropped, then it holds where it thinks it is
     publish_path();
     if (path.empty()) {
       path = {n.p};
@@ -327,6 +327,8 @@ EMSCRIPTEN_KEEPALIVE double* route_ptr() { return route_buf; }
 // the path after a replan: how many waypoints, and how many replans so far so the page knows to redraw
 EMSCRIPTEN_KEEPALIVE int path_len() { return int(path.size()); }
 EMSCRIPTEN_KEEPALIVE int replan_count() { return replans; }
+// 1 when the last replan found no way through, so it's holding short of the goal
+EMSCRIPTEN_KEEPALIVE int is_stuck() { return following && !landing && !path.empty() && gave_up(path, grid, goal); }
 
 // physics steps since reset, so the page times its plot and lidar dots off the same clock as the sensors
 EMSCRIPTEN_KEEPALIVE double sim_tick() { return double(tick); }
