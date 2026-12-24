@@ -98,7 +98,7 @@ static Flight fly(std::vector<Vec3> path, Vec3 goal, const std::vector<Box>& cit
       // the new path brakes from the speed it's going instead of stopping dead
       Vec3 v = e.v;
       bool retry = i % 1000 == 50;
-      if ((added || retry) && react(path, g, grown, known, e.p, goal, v, retry)) {
+      if ((added || retry) && react(path, g, grown, city_boxes.size(), known, e.p, goal, v, retry)) {
         f.replan_ms.push_back(ms_since(t0));
         if (f.seen_at < 0) f.seen_at = box_dist(s.p, dropped);
         f.replans++;

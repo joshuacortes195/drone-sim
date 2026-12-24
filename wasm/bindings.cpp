@@ -102,7 +102,7 @@ static void lidar_turn() {
   // once it has given up it tries again every second
   bool added = add_hits(grid, grown, hits, boxes, n.p), retry = tick % 1000 == 50;
   // no replans on the way down, the pad is under the planner's floor so every one would fail
-  if ((added || retry) && following && !landing && react(path, grid, grown, known, n.p, goal, v, retry)) {
+  if ((added || retry) && following && !landing && react(path, grid, grown, boxes.size(), known, n.p, goal, v, retry)) {
     // a path too long to draw gets dropped, then it holds where it thinks it is
     publish_path();
     if (path.empty()) {

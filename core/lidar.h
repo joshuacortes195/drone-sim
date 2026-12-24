@@ -47,8 +47,9 @@ bool gave_up(const std::vector<Vec3>& path, const Grid& g, Vec3 goal);
 
 // one lidar turn's decision, the same for the page and the tools: replan() when the new boxes cut the path, and when there's
 // no way through, brake straight ahead at kBrake and hold where that ends. it can't do better than that, whatever is ahead:
-// told to stop on the spot it just slides further. if that leaves it inside the planner's margin of something it moves
-// over to the closest spot that isn't. from then on it plans again whenever retry is true, and keeps the hold
+// told to stop on the spot it just slides further. if that leaves it inside the planner's margin of a building on its map
+// (the first `buildings` boxes in grown) it moves over to the closest spot that isn't. only those: a new hit can be a wall it
+// already knows misread, and one of those at the goal shouldn't push it away again (seed 432). from then on it plans again whenever retry is true, and keeps the hold
 // it has until that finds something. true when the path changed
-bool react(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grown, size_t new_from, Vec3 from, Vec3 goal,
-           Vec3& vel, bool retry);
+bool react(std::vector<Vec3>& path, const Grid& g, const std::vector<Box>& grown, size_t buildings, size_t new_from, Vec3 from,
+           Vec3 goal, Vec3& vel, bool retry);
